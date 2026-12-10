@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Needs the Co-op client assemblies. Build after EOE1700CoopClient.csproj (it is referenced). -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>EOE1700CoopClient.CannonSync</AssemblyName>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Optimize>true</Optimize>
+    <GameDir Condition="'$(GameDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Mount &amp; Blade II Bannerlord</GameDir>
+    <CoopDir Condition="'$(CoopDir)' == ''">$(GameDir)\Modules\Coop</CoopDir>
+    <GameBin>$(GameDir)\bin\Win64_Shipping_Client</GameBin>
+    <CoopBin>$(CoopDir)\bin\Win64_Shipping_Client</CoopBin>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src\CannonSync.cs" />
+    <ProjectReference Include="EOE1700CoopClient.csproj" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(GameBin)\TaleWorlds.Core.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.Library.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.MountAndBlade.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.Engine.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.DotNet.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.ObjectSystem.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.Localization.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.InputSystem.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.PSAI.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.ModuleManager.dll" Private="false" />
+    <Reference Include="$(CoopBin)\Common.dll" Private="false" />
+    <Reference Include="$(CoopBin)\Missions.dll" Private="false" />
+    <Reference Include="$(CoopBin)\GameInterface.dll" Private="false" />
+    <Reference Include="$(CoopBin)\protobuf-net.dll" Private="false" />
+    <Reference Include="$(CoopBin)\protobuf-net.Core.dll" Private="false" />
+    <Reference Include="$(CoopBin)\LiteNetLib.dll" Private="false" />
+  </ItemGroup>
+</Project>

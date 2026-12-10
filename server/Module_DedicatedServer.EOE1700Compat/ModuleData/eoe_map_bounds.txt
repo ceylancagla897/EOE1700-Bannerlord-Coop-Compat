@@ -1,0 +1,8 @@
+# Measured from Europe1700 SceneObj/Main_map/scene.xscene (border_min / border_max entities, terrain node size)
+min_x=36.578
+min_y=569.764
+max_x=1636.02
+max_y=1530.79
+max_height=464.46
+terrain_x=1696.0
+terrain_y=1696.0

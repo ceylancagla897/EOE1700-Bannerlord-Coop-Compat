@@ -1,0 +1,81 @@
+EOE1700 + Bannerlord Co-op DEDICATED SERVER INSTALLATION
+=======================================================
+Package: DedicatedServer.EOE1700Compat v0.6.0 + EOE1700ServerShim  (10.12.2026)
+Players: INSTALL.txt (client v1.13.40)
+
+Shortcuts used below:
+  GAME = ...\Mount & Blade II Bannerlord
+  KIT  = folder of BannerlordCoop-DedicatedServer-Win64-v0.1.8
+  SM   = KIT\engine\Modules
+  DATA = Documents\Mount and Blade II Bannerlord\CoopData\DedicatedServer
+  REPO = this repository / unpacked server package
+
+REQUIREMENTS
+ - Bannerlord v1.5.7 + Europe1700 v1.5.7.1 on the game PC (source of the server copy)
+ - Co-op dedicated server kit v0.1.8
+ - Harmony (copy Bannerlord.Harmony from the game into SM)
+ - A NEW EoE save made with Co-op 0.1.8 + Europe1700, without relying on StoryMode listing hacks
+ - Steam running and signed in on the server PC before start
+
+0) UNBLOCK the package / kit Modules after copy (Administrator PowerShell):
+     Get-ChildItem "SM" -Recurse -File | Unblock-File
+
+1) Copy Harmony into the kit:
+     GAME\Modules\Bannerlord.Harmony  ->  SM\Bannerlord.Harmony
+
+2) Full Europe1700 copy for the server:
+     Copy GAME\Modules\Europe1700  ->  SM\Europe1700
+   Then from REPO (build shim first if needed):
+     dotnet build REPO\server\shim\EOE1700ServerShim.csproj -c Release -p:KitDir="KIT"
+     py -3 REPO\tools\patch_europe1700_server.py "SM\Europe1700"
+   This:
+     - inserts EOE1700ServerShim as the first submodule
+     - tags BattleArtilleryReworked DedicatedServerType=none
+     - enables ClansResourceAdder / CustomizableClanTier on the server
+     - strips action_sets / collision_infos from project.mbproj
+     - sets grenade stack 2 -> 8
+     - copies EoE DLLs (+ EOE.CampaignAI / EOE.Configuration when present) into
+       SM\Europe1700\bin\Win64_Shipping_Server
+     - copies EOE1700ServerShim.dll there
+     - renames Prefabs -> _Prefabs_disabled_on_server
+
+3) Server map + compat module
+     py -3 REPO\tools\make_server_map.py "GAME\Modules\Europe1700" "REPO\server\Module_DedicatedServer.EOE1700Compat"
+     Copy REPO\server\Module_DedicatedServer.EOE1700Compat  ->  SM\DedicatedServer.EOE1700Compat
+   CHECK: SM\DedicatedServer.EOE1700Compat\SubModule.xml says v0.6.0
+   CHECK: SceneObj\Main_map\scene.xscene + navmesh.bin + atmosphere.xml exist
+
+4) Co-op data fix on the server
+     Overwrite SM\Coop\ModuleData\coop_minor_factions.xml
+     with REPO\coop\coop_minor_factions.xml (back up the original first).
+
+5) Save file (most common crash if missing)
+   - In the game (Harmony + Coop + Europe1700 + client module), New Game, save on the map.
+   - Copy that .sav to DATA\Game Saves\ and match the saveName in server-config.json
+     (example: eoe1700cooptest.sav).
+
+6) server-config.json (DATA\)
+   Start the server once so the file is created, then edit:
+     "saveName": "eoe1700cooptest"
+     "steam": true
+     "modules": ["DedicatedServer.EOE1700Compat","Bannerlord.Harmony","Europe1700", ...]
+   Do NOT use BannerlordCoopServerManager "Save Mods" to edit this list; it can break it.
+   The 0.1.8 server still reorders modules; the shim exists so Europe1700 can load Harmony.
+
+7) Steam must be running before the server starts.
+   Good log lines:
+     [EOE1700Compat] shim: assembly resolver installed ...
+     [EOE1700Compat] server map load complete
+     SERVING / Steam lobby created
+
+8) Optional: Documents\...\CoopData\mod-config.json
+     "speedLimitWhilePlayersInBattle": false
+
+TROUBLESHOOTING
+ - Exit code 5 / "Europe1700 could not be loaded correctly": shim missing or not first in SubModule.xml.
+ - Map is vanilla Calradia: Main_map missing under DedicatedServer.EOE1700Compat\SceneObj.
+ - Server not visible: Steam (step 7).
+ - Logs: DATA\logs\coop-server-*.log  (lines tagged [EOE1700Compat]).
+
+NOTE: Never modify Co-op's pinned DLLs. Changing Co-op XML (minor factions) is fine.
+EoE DLLs and the server map are produced on your PC; they are not redistributed by this project.

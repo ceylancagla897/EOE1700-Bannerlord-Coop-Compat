@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- EOE1700 Co-op Client Fix: el bombasi doldurma (fitil) hareketi.
+     Europe1700 bs_item_usage_sets.xml el bombasinda reload_action="cla_act_reload_bomb" kullaniyor ve action_sets.xml
+     bu adi "cla_reload_bomb" animasyonuna bagliyor; ama action_types.xml bu hareket adini hic tanimlamiyor
+     (orada yanlislikla animasyonun adi "cla_reload_bomb" yazilmis). Eksik hareket tanimi burada ekleniyor. -->
+<action_types>
+  <action name="cla_act_reload_bomb" type="actt_reload" action_stage="as_reload_last_phase" />
+</action_types>

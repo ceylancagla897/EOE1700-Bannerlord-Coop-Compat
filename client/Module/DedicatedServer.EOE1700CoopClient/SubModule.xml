@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Module>
+    <Name value="EOE1700 Co-op Client Fix"/>
+    <Id value="DedicatedServer.EOE1700CoopClient"/>
+    <Version value="v1.13.40"/>
+    <SingleplayerModule value="true"/>
+    <MultiplayerModule value="false"/>
+    <DependedModules>
+        <DependedModule Id="Bannerlord.Harmony"/>
+        <DependedModule Id="Coop"/>
+    </DependedModules>
+    <DependedModuleMetadatas>
+        <DependedModuleMetadata id="Europe1700" order="LoadBeforeThis" />
+    </DependedModuleMetadatas>
+    <SubModules>
+        <SubModule>
+            <Name value="EOE1700 Co-op Client Fix"/>
+            <DLLName value="DedicatedServer.EOE1700CoopClient.dll"/>
+            <SubModuleClassType value="DedicatedServer.EOE1700CoopClient.SubModule"/>
+            <Tags>
+                <Tag key="DedicatedServerType" value="none" />
+            </Tags>
+        </SubModule>
+    </SubModules>
+    <Xmls>
+        <XmlNode>
+            <XmlName id="Items" path="eoe_coop_items"/>
+        </XmlNode>
+        <XmlNode>
+            <XmlName id="WorkshopTypes" path="eoe_coop_workshops"/>
+        </XmlNode>
+    </Xmls>
+</Module>

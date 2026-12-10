@@ -1,0 +1,140 @@
+# EOE1700 Co-op Client Fix ayarlari
+# Topun her atista rastgele sapabilecegi en buyuk aci (derece).
+# Modun orijinal degeri: 1.0   |   1.5 kat isabet: 0.667   |   2 kat isabet: 0.5   |   hic sapma yok: 0
+# Degistirdikten sonra oyunu yeniden baslat.
+top_max_sapma_derece=0.667
+
+# El bombasi patlama efekti: 1 = acik (her el bombasi ilk carptigi yerde patlama efekti gosterir), 0 = kapali.
+el_bombasi_patlama_efekti=1
+
+# El bombasi patlama sesi: 1 = acik, 0 = kapali.
+el_bombasi_patlama_sesi=1
+# El bombasi patlayinca calan ses (module_sounds adi). Varsayilan: eoe_bomba_patlama
+el_bombasi_ses_adi=eoe_bomba_patlama
+
+# Asker birini oldurunce bagirma ihtimali (yuzde, 0 = kapali). Sesler: 1700 Sound Overhaul - CO-OP UYUMLU modulunde.
+oldurme_sesi_yuzde=30
+
+# Top sesleri (1 = acik, 0 = kapali)
+top_ucus_sesi=1
+top_carpma_sesi=1
+# Top mermisi sayilan esyalar (virgulle)
+top_mermi_idleri=ballista_projectile_burning,bs_cannon_ammo,boulder,grapeshot_fire_stack
+
+# Savas muzigi: 1 = savaslarda sadece yeni 9 parca calar (1700 Sound Overhaul - CO-OP UYUMLU / Music), 0 = modun eski muzikleri
+savas_muzigi=1
+
+# Oyuncunun emir sesleri Turkce olsun (Co-op orijinal Ingilizce emir seslerini kullanmasin): 1 = acik, 0 = kapali
+turkce_emir_sesleri=1
+
+# Co-op saha savasinda toplari diger oyuncuya gonder (gorunsun, nisan alsin, ates etsin): 1 = acik, 0 = kapali
+# Iki oyuncuda da bu modun ayni surumu (v1.13.1+) olmali.
+top_coop_senkron=1
+
+# Toplarin hedef secimi: 1 = menzildeki en kalabalik dusman birligine nisan alir, 0 = modun kendi kurali (ilk gorunen asker)
+top_hedef_secimi=1
+
+# Her toptan kacinci atis sapmasiz (tam nisan) gitsin: 5 = her 5 atista 1, 0 = kapali
+top_tam_isabet_her=5
+
+# Top gullesinin cikis hizi (m/s). Menzili belirler. Europe varsayilani 80, oyun varsayilani 120. 0 = degistirme
+top_mermi_hizi=110
+# Toplarin saga-sola donebildigi toplam aci (derece). Mod varsayilani 90. 0 = degistirme
+top_yatay_aci=90
+
+# ---- v1.13.23: gulle hasari ve nisan ----
+# Gulle yere/askere ilk carptiginda ileri dogru sekerek hattan gecer (gercek top gullesi gibi).
+# Sekme hattinin uzunlugu (metre, 0 = kapali)
+top_sekme_mesafe=25
+# Sekme hattindaki askere verilen hasar (hattin sonuna dogru azalir)
+top_sekme_hasar=150
+# Sekme hattinin yari genisligi (metre)
+top_sekme_genislik=1.2
+# Bir gullenin sekme ile ve patlama ile en fazla vurabilecegi asker sayisi (her biri icin ayri)
+top_sekme_max=6
+# Carpma noktasindaki patlama yaricapi (metre, 0 = kapali) ve merkezdeki hasar (kenara dogru azalir)
+top_patlama_yaricap=3
+top_patlama_hasar=80
+# Sekme/patlama kendi askerlerine de hasar versin mi: 1 = evet, 0 = hayir
+top_dost_hasar=0
+# Toplar gogus yerine yere yakin nisan alsin (kisa kalan gulle sekip hatta girer, uzun kalan kafalarin ustunden gecmez)
+top_nisan_yer=1
+# Nisan noktasi yerden kac metre yukarida
+top_nisan_yukseklik=0.4
+# Nisan noktasi hedefin kac metre onunde (topa dogru)
+top_nisan_kisa_m=2
+
+# ---- v1.13.24: kartec (yakin mesafe) ve namlu acisi ----
+# Dusman topa yakinken her atista namludan koni seklinde kartec (misket) cikar.
+# Kartec menzili (metre, 0 = kapali), koninin yarim acisi (derece), hasar, bir atista en fazla vurulan asker
+top_kartec_menzil=100
+top_kartec_aci=6
+top_kartec_hasar=75
+top_kartec_max=8
+# Namlunun asagi egilebildigi en buyuk aci (derece). Tepedeki top yaklasan dusmana nisan alabilsin. 0 = degistirme
+top_asagi_aci=20
+
+# ---- v1.13.27 ----
+# Toplar surtunmesiz balistikle nisan alsin (oyunun hesabi gulleyi hep 5-30 m uzun dusuruyordu): 1 = evet, 0 = oyunun hesabi
+top_surtunmesiz_nisan=1
+# Hedefle top arasinda agac/tepe varsa o birligi secme (atis yayi kontrol edilir): 1 = evet, 0 = hayir
+top_atis_hatti_kontrol=1
+
+# ---- v1.13.28: kartec gorunumu ----
+# Kartec atisinda buyuk gulle yerine kucuk misketler ucar (sadece goruntu, hasar yukaridaki koni kuraliyla).
+# Misket sayisi (gercek 6 librelik agir kartec kutusu ~41, hafif kutu ~85; en fazla 100)
+top_kartec_parca=41
+# Misket boyu (buyuk gulleye gore oran)
+top_kartec_parca_boyut=0.35
+# Kacinci miskette buyuk gullenin duman izi olsun (3 = her 3 miskette bir, 1 = hepsinde, 0 = hic)
+top_kartec_duman_her=3
+# Misket goruntusu: 1 = acik, 0 = kapali
+top_kartec_gorsel=1
+# Kartec atisinda buyuk gulle silinsin: 1 = evet, 0 = hayir (sorun cikarsa 0 yap)
+top_kartec_gulle_sil=1
+
+# ---- v1.13.28: Osmanli topculari (artillery_ottoman_* askerleri) ----
+# 1 = Osmanli topculari en iyi topcular olsun, 0 = herkes ayni
+osmanli_topcu=1
+# Rastgele sapma carpani (0.4 = sapma %60 az)
+osmanli_sapma_carpan=0.4
+# Her kacinci atis tam isabet (diger topcular top_tam_isabet_her)
+osmanli_tam_isabet_her=3
+# Hasar carpani (sekme, patlama, kartec)
+osmanli_hasar_carpan=1.3
+# Dolum hizi carpani (1.4 = %40 daha hizli)
+osmanli_dolum_hizi=1.4
+
+# ---- v1.13.29: her lord kendi toplari ----
+# 1 = ordudaki her lord kendi topcularina gore top kurar (topcu sayisi/4, en az 1), 0 = modun eski kurali (tum taraf en fazla 4)
+top_lord_basina=1
+# Bir lordun en fazla kuracagi top
+top_lord_basina_top=4
+# Bir tarafin (bir bilgisayarin) en fazla top sayisi (modun hareket emri 12'den fazlasini kaldiramadigi icin en fazla 12)
+top_taraf_max_top=12
+
+# ---- v1.13.30 ----
+# Nisan hesabindaki suruklenme (top_gulle_surtunme 0 ise kullanilir; 3 savasta olculen: oyunun 0.003 degeri icin 0.0040)
+top_hava_surtunmesi=0.0040
+# Namlunun onunde (ilk 20 m) kendi askerimiz varsa top ates etmeyi beklesin (en fazla 8 sn): 1 = evet, 0 = hayir
+top_onunde_dost_bekle=1
+
+# ---- v1.13.32: denge (07.12 testi: 40 gulle 209 kisilik ordunun 121'ini 1 dakikada dusurdu) ----
+# Sekme yolundaki bir askerin vurulma ihtimali: yolun basinda / sonunda (1 = herkes kesin vurulur, eski kural)
+top_sekme_isabet_yakin=0.6
+top_sekme_isabet_uzak=0.25
+# Gullenin yana sapmasi (derece, normal dagilim; 0.5 = 300 m'de yaklasik 2.6 m). Osmanli topculari x0.6. 0 = sapma yok
+top_yan_sapma_derece=0.5
+# Nisan hesabinda gullenin gercek cikis hizi / topun hizi (3 savasta 101 atistan olculen: 1.24)
+top_nisan_hiz_carpan=1.24
+
+# ---- v1.13.34: menzil ----
+# Sahra topu gullesinin havadaki suruklenmesi (olcume gore menzil). Oyunun degeri 0.003 = ~390 m, 0.0015 = ~525 m, 0.001 = ~600 m,
+# 0.0006 = ~685 m. Kusatma makineleri etkilenmez. 0 = oyunun degeri
+top_gulle_surtunme=0.001
+
+# ---- v1.13.37: atis sikligi ----
+# Bir topun iki atisi arasindaki en az sure (saniye). Osmanli topculari bu sureyi osmanli_dolum_hizi'na boler (12 / 1.4 = ~8.6 sn).
+# 07.12 testinde Osmanli toplari ~6 sn'de bir atiyordu (dakikada ~10). Donemin talimli topculari dakikada 2-3, en hizli 4-5 atis.
+# 0 = sinir yok (eski davranis)
+top_atis_arasi=12

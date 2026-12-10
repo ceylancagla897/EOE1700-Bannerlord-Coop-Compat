@@ -1,0 +1,64 @@
+EOE1700 + Bannerlord Co-op - PLAYER (CLIENT) INSTALLATION
+=========================================================
+Package: client v1.13.40   (10.12.2026)
+For the dedicated server: see SERVER_INSTALL.txt (EOE1700Compat v0.6.0)
+
+REQUIREMENTS - must match for both players
+ - Bannerlord v1.5.7
+ - Bannerlord.Harmony v2.4.2.248
+ - Bannerlord Co-op v0.1.8 installed by HAND into:
+     ...\Mount & Blade II Bannerlord\Modules\Coop
+   (Do not use the Steam Workshop Co-op folder for this package.)
+ - Empires of Europe 1700 v1.5.7.1
+ - The SAME client package version on both PCs (cannons desync if versions differ)
+ - ModuleData\ayarlar.txt must be identical on both PCs
+
+0) UNBLOCK (very important if the zip came from the internet / WhatsApp)
+   Right-click the zip > Properties > Unblock > OK, THEN unzip.
+   Or after install, in Administrator PowerShell:
+     Get-ChildItem "...\Modules\DedicatedServer.EOE1700CoopClient" -Recurse -File | Unblock-File
+     Get-ChildItem "...\Modules\Europe1700" -Recurse -File | Unblock-File
+     Get-ChildItem "...\Modules\Coop" -Recurse -File | Unblock-File
+   Without this the game may refuse to load Europe1700.dll ("network location" / 0x80131515).
+
+1) Copy the client module into the game Modules folder:
+     ...\Mount & Blade II Bannerlord\Modules\DedicatedServer.EOE1700CoopClient
+   Source in this repo / package: client\Module\DedicatedServer.EOE1700CoopClient
+   CHECK: SubModule.xml must say  v1.13.40
+
+2) Co-op data fix (both players)
+   Back up, then overwrite:
+     Modules\Coop\ModuleData\coop_minor_factions.xml
+   with the file from coop\coop_minor_factions.xml in this package.
+   Without this, New Game crashes when Coop + Europe1700 are both on.
+
+3) Launcher modules (same idea for both players)
+   ON:  Harmony, Coop, Europe1700, EOE1700 Co-op Client Fix
+   OFF: War Sails (NavalDLC), BirthAndDeath, FastMode
+   Optional sound / Turkish text modules are separate; they are not required.
+
+4) First session
+   - Start a NEW game (EoE), save once on the campaign map, quit.
+   - Saves made before client v1.13.40 may stay hidden in Co-op's host list
+     (StoryMode metadata). New game after this version is required.
+   - Host: main menu -> Host Co-op Sandbox (or join a friend who hosts).
+   - Before a field battle / siege deployment ends, press K so EoE places cannons.
+
+5) Optional: virtual memory on 16 GB PCs
+   Advanced system settings > Performance > Virtual memory >
+   Custom size Initial 16384, Maximum 32768 > restart.
+   Useful if you also run the dedicated server on the same PC.
+
+CANNONS (summary)
+ - Both players need the same ayarlar.txt.
+ - Shots are synced; extra damage is applied only on the PC that fired.
+ - Press K on deployment. In PvP, guns face the other player's side when his
+   troops are not on the field yet.
+ - Naval battles: this module leaves ship weapons to Co-op.
+
+IF IT CRASHES
+ - Click YES on Bannerlord's crash window (creates a dump).
+ - Before restarting, collect:
+     C:\ProgramData\Mount and Blade II Bannerlord\logs\   (newest rgl_log_*)
+     Documents\Mount and Blade II Bannerlord\Coop Crash Reports\
+ - Our log lines start with [EOE1700CoopClient].
