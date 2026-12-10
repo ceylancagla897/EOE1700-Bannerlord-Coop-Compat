@@ -1,94 +1,64 @@
 EOE1700 + Bannerlord Co-op - PLAYER (CLIENT) INSTALLATION
 =========================================================
-Package version: client v1.13.38  |  sound v1.4.7  |  Turkish patch v2.0.0   (08.12.2026)
-Server package: SERVER_INSTALL.txt (EOE1700Compat v0.5.6)
+Package: client v1.13.40   (10.12.2026)
+For the dedicated server: see SERVER_INSTALL.txt (EOE1700Compat v0.6.0)
 
-REQUIREMENTS - must be EXACTLY THE SAME for both players and the server
- - Bannerlord 1.4.8
- - Steam Workshop: Harmony v2.4.2.248, Bannerlord Co-op v0.1.7, Empires of Europe 1700 v1.4.7.1
- - The SAME version of this package (both players on v1.13.38). With different versions the cannons behave differently on the two screens.
- - ModuleData\ayarlar.txt must be identical for both players (cannon damage/aiming values come from this file).
+REQUIREMENTS - must match for both players
+ - Bannerlord v1.5.7
+ - Bannerlord.Harmony v2.4.2.248
+ - Bannerlord Co-op v0.1.8 installed by HAND into:
+     ...\Mount & Blade II Bannerlord\Modules\Coop
+   (Do not use the Steam Workshop Co-op folder for this package.)
+ - Empires of Europe 1700 v1.5.7.1
+ - The SAME client package version on both PCs (cannons desync if versions differ)
+ - ModuleData\ayarlar.txt must be identical on both PCs
 
-0) BEFORE UNZIPPING - UNBLOCK THE FILE (very important)
-   If the package came from WhatsApp or the internet, Windows blocks the DLLs inside it. With blocked DLLs the game
-   shows a "dependency conflict" warning at startup and the mod does not load at all (log: 0x80131515, "network location").
-   - Right-click the zip > Properties > tick "Unblock" at the bottom > OK. THEN unzip it.
-   - To be sure after installing: Start > PowerShell > right-click "Run as administrator", then run this line:
-     Get-ChildItem "C:\Program Files (x86)\Steam\steamapps\common\Mount & Blade II Bannerlord\Modules\DedicatedServer.*" -Recurse -File | Unblock-File
+0) UNBLOCK (very important if the zip came from the internet / WhatsApp)
+   Right-click the zip > Properties > Unblock > OK, THEN unzip.
+   Or after install, in Administrator PowerShell:
+     Get-ChildItem "...\Modules\DedicatedServer.EOE1700CoopClient" -Recurse -File | Unblock-File
+     Get-ChildItem "...\Modules\Europe1700" -Recurse -File | Unblock-File
+     Get-ChildItem "...\Modules\Coop" -Recurse -File | Unblock-File
+   Without this the game may refuse to load Europe1700.dll ("network location" / 0x80131515).
 
-1) Copy the folders inside "1_into_game_Modules_folder" here, overwriting old ones:
-   C:\Program Files (x86)\Steam\steamapps\common\Mount & Blade II Bannerlord\Modules\
-   - DedicatedServer.EOE1700CoopClient   (required)
-   - DedicatedServer.1700SoundOverhaul   (sound mod, Co-op compatible)
-   - DedicatedServer.EoE1700TR           (optional, TURKISH translation of the game texts; English players skip it.
-                                          Do NOT tick the old "EoE1700TR" module)
-   CHECK: Modules\DedicatedServer.EOE1700CoopClient\SubModule.xml must say  v1.13.38 .
-   ALWAYS replace ayarlar.txt with the one from this package (older files have different cannon values; both players must match).
+1) Copy the client module into the game Modules folder:
+     ...\Mount & Blade II Bannerlord\Modules\DedicatedServer.EOE1700CoopClient
+   Source in this repo / package: client\Module\DedicatedServer.EOE1700CoopClient
+   CHECK: SubModule.xml must say  v1.13.40
 
-2) Copy coop_minor_factions.xml from "2_into_Coop_ModuleData_folder"
-   over the file in this folder, BACKING UP THE OLD ONE FIRST:
-   C:\Program Files (x86)\Steam\steamapps\workshop\content\261550\3770450698\ModuleData\
-   (If Steam updates Co-op, this file is reverted; copy it again then.)
+2) Co-op data fix (both players)
+   Back up, then overwrite:
+     Modules\Coop\ModuleData\coop_minor_factions.xml
+   with the file from coop\coop_minor_factions.xml in this package.
+   Without this, New Game crashes when Coop + Europe1700 are both on.
 
-3) Disable Europe1700's broken shader cache (prevents startup crashes)
-   Europe1700's 1.26 GB shader file is INVALID for this game version. The game reads and rejects it at every start
-   and sometimes crashes right after (TaleWorlds.Native.dll, 0xC0000005, before any mod loads).
-   RENAME the file (do not delete it):
-   C:\Program Files (x86)\Steam\steamapps\common\Mount & Blade II Bannerlord\Modules\Europe1700\Shaders\D3D11\
-     compressed_shader_cache.sack  ->  compressed_shader_cache.sack.disabled
-   If Steam updates Europe1700 or you "Verify integrity of game files", the file comes back; rename it again.
+3) Launcher modules (same idea for both players)
+   ON:  Harmony, Coop, Europe1700, EOE1700 Co-op Client Fix
+   OFF: War Sails (NavalDLC), BirthAndDeath, FastMode
+   Optional sound / Turkish text modules are separate; they are not required.
 
-4) In the launcher tick ONLY these, IN THIS ORDER (same order as the server):
-   Harmony, (the game's own modules), Bannerlord Co-op, Europe1700, EOE1700 Co-op Client Fix,
-   "1700 Sound Overhaul - CO-OP UYUMLU", and optionally at the bottom "EoE1700 TR Yama - CO-OP UYUMLU".
-   (In the launcher the module names stay Turkish: "UYUMLU" = "COMPATIBLE", "TR Yama" = "Turkish patch".)
-   Bannerlord Co-op must be ABOVE Europe1700. Do NOT enable any other mod.
+4) First session
+   - Start a NEW game (EoE), save once on the campaign map, quit.
+   - Saves made before client v1.13.40 may stay hidden in Co-op's host list
+     (StoryMode metadata). New game after this version is required.
+   - Host: main menu -> Host Co-op Sandbox (or join a friend who hosts).
+   - Before a field battle / siege deployment ends, press K so EoE places cannons.
 
-5) PC setting (important for PCs with 16 GB RAM)
-   Increase Windows virtual memory, otherwise long sessions run into "low virtual memory" and the game crashes:
-   Start > "View advanced system settings" > Performance Settings > Advanced > Virtual memory Change >
-   untick "Automatically manage" > C: > Custom size: Initial 16384, Maximum 32768 > Set > OK > restart.
-   This is a must if you run both the server and the game on the same PC.
-   Keep a laptop plugged in while playing.
+5) Optional: virtual memory on 16 GB PCs
+   Advanced system settings > Performance > Virtual memory >
+   Custom size Initial 16384, Maximum 32768 > restart.
+   Useful if you also run the dedicated server on the same PC.
 
-6) Join the server from your Steam friends list. Get the password from the server owner.
-   If the server is not visible: Steam is not running/signed in on the server PC (see SERVER_INSTALL.txt).
+CANNONS (summary)
+ - Both players need the same ayarlar.txt.
+ - Shots are synced; extra damage is applied only on the PC that fired.
+ - Press K on deployment. In PvP, guns face the other player's side when his
+   troops are not on the field yet.
+ - Naval battles: this module leaves ship weapons to Co-op.
 
-LANGUAGE NOTES (English package)
- - Everything in this package is in English except:
-   * the setting NAMES in ModuleData\ayarlar.txt ("ayarlar" = "settings"). The comments are in English and explain
-     every setting; do not rename the settings, only change the numbers.
-   * the launcher names of the modules (see step 4) and the optional Turkish translation module.
-   * the soldier voice recordings in 1700 Sound Overhaul are Turkish. For English order voices set
-     turkce_emir_sesleri=0, and to turn off the Turkish kill shouts set oldurme_sesi_yuzde=0 (both in ayarlar.txt).
-     These two only change what you hear on your own PC.
-   * one on-screen line at the start of a battle: "Savas haritasi: <name> (agac/engel olcumu %N)"
-     = "Battle map: <name> (tree/obstacle measurement N%)".
-
-CANNONS (v1.13.38) - all values are in ModuleData\ayarlar.txt and must match for both players
- - In field battles and sieges both players see the cannons in the same place and number; shots travel to the other screen.
-   Extra damage is applied only on the PC that actually fired the cannon; it is never counted twice.
- - Range is about 600 m. Aiming uses the ball flight measured from 101 shots in 3 battles (balls should land within a few metres of the target).
-   Cannons do not pick units out of range, do not fire at targets behind trees or hills, and turn to an enemy that comes within 100 m.
- - A round shot grazes and bounces forward: each soldier in its path is hit with a 60% chance at the start, 25% at the end, at most 6 men. 3 m blast.
-   Balls have some sideways scatter (a few metres at 300 m).
- - If the enemy is closer than ~100 m the cannon fires canister: 41 small balls fly instead of the big ball (visual); damage uses a cone.
- - A cannon waits at least 12 s between shots. It holds fire while one of our own soldiers stands in front of the muzzle.
- - Cannons turn 45 degrees left and right of their front (cannons placed side by side cannot hit each other).
-   They never pick or fire at a target outside that arc (before v1.13.38 they fired along the limit into empty ground).
- - Player vs player: when the other player's troops are not on the field yet, cannons are set up facing his cannons
-   (or his spawn point), not a random direction.
- - Ottoman gunners (artillery_ottoman_*) are the best: less scatter, every 3rd shot exact, 30% more damage, 40% faster reload.
- - Every lord in the army sets up cannons based on his own gunners (gunners/4, at most 4 per lord, at most 12 per side).
-   Allied and enemy AI armies also set up cannons automatically at the start of battle.
- - At the start of a battle the bottom left of the screen shows "Savas haritasi: ..." (the battle map's name and its tree measurement).
-   If the map does not match the terrain, report this name.
-
-IF THE GAME CRASHES (no fix without evidence, logs are needed)
- - In the "The application faced a problem..." window click YES (if you click No, no dump is created).
- - Send the logs WITHOUT RESTARTING THE GAME (the Co-op log is deleted when the game starts):
-   C:\ProgramData\Mount and Blade II Bannerlord\logs\  -> newest rgl_log_*, rgl_log_errors_*, watchdog_log_*
-   C:\Program Files (x86)\Steam\steamapps\common\Mount & Blade II Bannerlord\bin\Win64_Shipping_Client\Coop_client.log
-   Documents\Mount and Blade II Bannerlord\Coop Crash Reports\  -> shareable.zip in the newest folder
- - Bannerlord's crash uploader DELETES the crashes folder once uploading finishes; collect these logs first.
- - Send the files on WhatsApp as a DOCUMENT (not as a photo).
+IF IT CRASHES
+ - Click YES on Bannerlord's crash window (creates a dump).
+ - Before restarting, collect:
+     C:\ProgramData\Mount and Blade II Bannerlord\logs\   (newest rgl_log_*)
+     Documents\Mount and Blade II Bannerlord\Coop Crash Reports\
+ - Our log lines start with [EOE1700CoopClient].

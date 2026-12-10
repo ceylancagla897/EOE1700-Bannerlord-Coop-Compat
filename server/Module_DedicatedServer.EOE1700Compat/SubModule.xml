@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Module>
+  <Name value="DedicatedServer.EOE1700Compat"/>
+  <Id value="DedicatedServer.EOE1700Compat"/>
+  <Version value="v0.6.0"/>
+  <SingleplayerModule value="true"/>
+  <MultiplayerModule value="false"/>
+  <DependedModules>
+    <DependedModule Id="Native"/>
+    <DependedModule Id="Sandbox"/>
+  </DependedModules>
+  <SubModules>
+    <SubModule>
+      <Name value="DedicatedServer.EOE1700Compat"/>
+      <DLLName value="DedicatedServer.EOE1700Compat.dll"/>
+      <SubModuleClassType value="DedicatedServer.EOE1700Compat.SubModule"/>
+    </SubModule>
+  </SubModules>
+  <Xmls>
+    <XmlNode>
+      <XmlName id="WorkshopTypes" path="eoe_coop_workshops"/>
+    </XmlNode>
+  </Xmls>
+</Module>

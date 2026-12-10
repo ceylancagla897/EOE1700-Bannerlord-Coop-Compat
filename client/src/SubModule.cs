@@ -38,10 +38,38 @@ namespace DedicatedServer.EOE1700CoopClient
 
         private static void Log(string msg) { Debug.Print(Tag + msg); }
 
+        // v1.13.40: Europe1700 replaces the Sandbox menu entry with its own "New Game" (Europe1700.Core.EOE_GameManager,
+        // derived from MBGameManager, not SandBoxGameManager). StoryMode.View disables the StoryMode module only for a
+        // SandBoxGameManager, so EoE campaigns kept StoryMode active and every save listed it in its "Modules" metadata.
+        // Co-op 0.1.8's "Host Co-op Sandbox" list hides every save whose modules contain StoryMode (CoopLoadUI.IsSandboxSave),
+        // so no EoE save could be hosted. Same rule as StoryModeViewSubModule.OnBeforeGameStart, for EoE's game manager.
+        protected override void OnBeforeGameStart(MBGameManager mbGameManager, List<string> disabledModules)
+        {
+            base.OnBeforeGameStart(mbGameManager, disabledModules);
+            try
+            {
+                if (mbGameManager == null || disabledModules == null) return;
+                Type t = mbGameManager.GetType();
+                if (t.FullName != "Europe1700.Core.EOE_GameManager") return;
+                bool loading = (bool)(t.GetProperty("LoadingSavedGame")?.GetValue(mbGameManager, null) ?? false);
+                bool keep = false;
+                if (loading)
+                {
+                    object md = t.GetProperty("MetaData")?.GetValue(mbGameManager, null);
+                    MethodInfo gm = typeof(TaleWorlds.Core.Equipment).Assembly.GetType("TaleWorlds.Core.MetaDataExtensions")?.GetMethod("GetModules", BindingFlags.Public | BindingFlags.Static);
+                    string[] mods = (md != null && gm != null) ? gm.Invoke(null, new[] { md }) as string[] : null;
+                    keep = mods != null && Array.Exists(mods, x => string.Equals(x, "StoryMode", StringComparison.OrdinalIgnoreCase));
+                }
+                if (!keep && !disabledModules.Contains("StoryMode")) disabledModules.Add("StoryMode");
+                Log("EoE " + (loading ? "save load" : "new game") + ": StoryMode module " + (keep ? "kept (save was made with it)" : "turned off, like the vanilla Sandbox") );
+            }
+            catch (Exception e) { Log("StoryMode off error: " + e.Message); }
+        }
+
         protected override void OnSubModuleLoad()
         {
             base.OnSubModuleLoad();
-            Log("loaded (v1.13.38)");
+            Log("loaded (v1.13.41)");
             ReadSettings();
             try { ApplyMusicPatch(); }
             catch (Exception e) { Log("battle music patch error: " + e.Message); }
@@ -2040,7 +2068,7 @@ namespace DedicatedServer.EOE1700CoopClient
             try
             {
                 Mission mission = Mission.Current;
-                if (mission == null || mission.IsSiegeBattle) return;
+                if (mission == null || mission.IsSiegeBattle || mission.IsNavalBattle || mission.IsNavalRaidBattle) return;
                 object session = _pSession.GetValue(__instance, null);
                 if (session == null) return;
                 if (_pHasInstance == null)
@@ -2096,13 +2124,21 @@ namespace DedicatedServer.EOE1700CoopClient
             });
         }
 
-        public void Patch(MethodBase original, MethodInfo prefix = null, MethodInfo postfix = null)
+        public void Patch(MethodBase original, MethodInfo prefix = null, MethodInfo postfix = null, MethodInfo finalizer = null)
         {
+            // HarmonyLib.Harmony.Patch(original, prefix, postfix, transpiler, finalizer, ...)
             ParameterInfo[] ps = _patch.GetParameters();
             var args = new object[ps.Length];
             args[0] = original;
-            args[1] = prefix == null ? null : Activator.CreateInstance(_hm, prefix);
-            args[2] = postfix == null ? null : Activator.CreateInstance(_hm, postfix);
+            for (int i = 1; i < ps.Length; i++)
+            {
+                string n = (ps[i].Name ?? "").ToLowerInvariant();
+                MethodInfo m = null;
+                if (n == "prefix" || (n.Length == 0 && i == 1)) m = prefix;
+                else if (n == "postfix" || (n.Length == 0 && i == 2)) m = postfix;
+                else if (n == "finalizer" || (n.Length == 0 && i == 4)) m = finalizer;
+                args[i] = m == null ? null : Activator.CreateInstance(_hm, m);
+            }
             _patch.Invoke(_harmony, args);
         }
     }

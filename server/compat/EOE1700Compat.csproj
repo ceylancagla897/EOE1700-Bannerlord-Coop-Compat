@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Server compat module (DedicatedServer.EOE1700Compat), Co-op 0.1.8 dedicated server kit.
+       Build: dotnet build -c Release -p:KitDir="C:\Users\Acer\Downloads\BannerlordCoop-DedicatedServer-Win64-v0.1.8"
+       Output DLL goes to: <KitDir>\engine\Modules\DedicatedServer.EOE1700Compat\bin\Win64_Shipping_Server\ -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>DedicatedServer.EOE1700Compat</AssemblyName>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Optimize>true</Optimize>
+    <KitDir Condition="'$(KitDir)' == ''">C:\Users\Acer\Downloads\BannerlordCoop-DedicatedServer-Win64-v0.1.8</KitDir>
+    <ServerBin>$(KitDir)\engine\bin\Win64_Shipping_Server</ServerBin>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src\SubModule.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(ServerBin)\TaleWorlds.MountAndBlade.dll" Private="false" />
+    <Reference Include="$(ServerBin)\TaleWorlds.CampaignSystem.dll" Private="false" />
+    <Reference Include="$(ServerBin)\TaleWorlds.Engine.dll" Private="false" />
+    <Reference Include="$(ServerBin)\TaleWorlds.Library.dll" Private="false" />
+    <Reference Include="$(ServerBin)\TaleWorlds.Core.dll" Private="false" />
+    <Reference Include="$(ServerBin)\TaleWorlds.ModuleManager.dll" Private="false" />
+    <Reference Include="$(ServerBin)\TaleWorlds.ObjectSystem.dll" Private="false" />
+    <Reference Include="$(ServerBin)\TaleWorlds.DotNet.dll" Private="false" />
+    <Reference Include="$(ServerBin)\TaleWorlds.SaveSystem.dll" Private="false" />
+    <Reference Include="$(ServerBin)\TaleWorlds.Localization.dll" Private="false" />
+    <Reference Include="$(KitDir)\engine\Modules\SandBox\bin\Win64_Shipping_Server\SandBox.dll" Private="false" />
+  </ItemGroup>
+</Project>

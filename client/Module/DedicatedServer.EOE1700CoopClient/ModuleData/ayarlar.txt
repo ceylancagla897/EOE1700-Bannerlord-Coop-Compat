@@ -1,146 +1,140 @@
-# EOE1700 Co-op Client Fix settings  (file name "ayarlar.txt" = "settings.txt"; the mod reads it under this name)
-# The setting NAMES are Turkish and must stay exactly as written; only change the numbers.
-# Both players must use the same values. Restart the game after changing anything.
-# Word key: top = cannon, gulle = cannonball, kartec = canister shot, sekme = bounce/graze, sapma = scatter,
-#           nisan = aim, hasar = damage, menzil = range, aci = angle, el bombasi = grenade, osmanli = Ottoman.
-
-# Largest random angle (degrees) a cannon shot may deviate on each shot.
-# Mod's original value: 1.0   |   1.5x accuracy: 0.667   |   2x accuracy: 0.5   |   no scatter: 0
+# EOE1700 Co-op Client Fix ayarlari
+# Topun her atista rastgele sapabilecegi en buyuk aci (derece).
+# Modun orijinal degeri: 1.0   |   1.5 kat isabet: 0.667   |   2 kat isabet: 0.5   |   hic sapma yok: 0
+# Degistirdikten sonra oyunu yeniden baslat.
 top_max_sapma_derece=0.667
 
-# Grenade explosion effect: 1 = on (every grenade shows an explosion effect where it first hits), 0 = off.
+# El bombasi patlama efekti: 1 = acik (her el bombasi ilk carptigi yerde patlama efekti gosterir), 0 = kapali.
 el_bombasi_patlama_efekti=1
 
-# Grenade explosion sound: 1 = on, 0 = off.
+# El bombasi patlama sesi: 1 = acik, 0 = kapali.
 el_bombasi_patlama_sesi=1
-# Sound played when a grenade explodes (module_sounds name). Default: eoe_bomba_patlama
+# El bombasi patlayinca calan ses (module_sounds adi). Varsayilan: eoe_bomba_patlama
 el_bombasi_ses_adi=eoe_bomba_patlama
 
-# Chance (percent, 0 = off) that a soldier shouts after killing someone. Sounds are in the
-# "1700 Sound Overhaul - CO-OP UYUMLU" module. NOTE: these shouts are recorded in TURKISH; set 0 to turn them off.
+# Asker birini oldurunce bagirma ihtimali (yuzde, 0 = kapali). Sesler: 1700 Sound Overhaul - CO-OP UYUMLU modulunde.
 oldurme_sesi_yuzde=30
 
-# Cannon sounds (1 = on, 0 = off): flight sound, impact sound
+# Top sesleri (1 = acik, 0 = kapali)
 top_ucus_sesi=1
 top_carpma_sesi=1
-# Items counted as cannon ammunition (comma separated)
+# Top mermisi sayilan esyalar (virgulle)
 top_mermi_idleri=ballista_projectile_burning,bs_cannon_ammo,boulder,grapeshot_fire_stack
 
-# Battle music: 1 = only the 9 new tracks play in battles (1700 Sound Overhaul - CO-OP UYUMLU / Music), 0 = the mod's old music
+# Savas muzigi: 1 = savaslarda sadece yeni 9 parca calar (1700 Sound Overhaul - CO-OP UYUMLU / Music), 0 = modun eski muzikleri
 savas_muzigi=1
 
-# Player order voices in TURKISH (instead of Co-op's original English order voices): 1 = on, 0 = off
-# English-speaking players: set this to 0 to keep the English order voices.
+# Oyuncunun emir sesleri Turkce olsun (Co-op orijinal Ingilizce emir seslerini kullanmasin): 1 = acik, 0 = kapali
 turkce_emir_sesleri=1
 
-# Send cannons to the other player in Co-op field battles (visible, aiming, firing on both screens): 1 = on, 0 = off
-# Both players must have the same version of this mod (v1.13.1+).
+# Co-op saha savasinda toplari diger oyuncuya gonder (gorunsun, nisan alsin, ates etsin): 1 = acik, 0 = kapali
+# Iki oyuncuda da bu modun ayni surumu (v1.13.1+) olmali.
 top_coop_senkron=1
 
-# Cannon target selection: 1 = aim at the most crowded enemy formation in range, 0 = the mod's own rule (first soldier seen)
+# Toplarin hedef secimi: 1 = menzildeki en kalabalik dusman birligine nisan alir, 0 = modun kendi kurali (ilk gorunen asker)
 top_hedef_secimi=1
 
-# Every Nth shot of each cannon flies with no scatter (exact aim): 5 = 1 in every 5 shots, 0 = off
+# Her toptan kacinci atis sapmasiz (tam nisan) gitsin: 5 = her 5 atista 1, 0 = kapali
 top_tam_isabet_her=5
 
-# Cannonball muzzle velocity (m/s). Determines range. Europe default 80, game default 120. 0 = do not change
+# Top gullesinin cikis hizi (m/s). Menzili belirler. Europe varsayilani 80, oyun varsayilani 120. 0 = degistirme
 top_mermi_hizi=110
-# Total left-right traverse angle of the cannons (degrees). Mod default 90. 0 = do not change
+# Toplarin saga-sola donebildigi toplam aci (derece). Mod varsayilani 90. 0 = degistirme
 top_yatay_aci=90
 
-# ---- v1.13.23: cannonball damage and aiming ----
-# When the ball first hits the ground/a soldier it bounces forward and passes through the line (like a real cannonball).
-# Length of the bounce path (metres, 0 = off)
+# ---- v1.13.23: gulle hasari ve nisan ----
+# Gulle yere/askere ilk carptiginda ileri dogru sekerek hattan gecer (gercek top gullesi gibi).
+# Sekme hattinin uzunlugu (metre, 0 = kapali)
 top_sekme_mesafe=25
-# Damage to soldiers on the bounce path (decreases towards the end of the path)
+# Sekme hattindaki askere verilen hasar (hattin sonuna dogru azalir)
 top_sekme_hasar=150
-# Half width of the bounce path (metres)
+# Sekme hattinin yari genisligi (metre)
 top_sekme_genislik=1.2
-# Maximum number of soldiers one ball can hit with the bounce and with the blast (each counted separately)
+# Bir gullenin sekme ile ve patlama ile en fazla vurabilecegi asker sayisi (her biri icin ayri)
 top_sekme_max=6
-# Blast radius at the impact point (metres, 0 = off) and damage at the centre (decreases towards the edge)
+# Carpma noktasindaki patlama yaricapi (metre, 0 = kapali) ve merkezdeki hasar (kenara dogru azalir)
 top_patlama_yaricap=3
 top_patlama_hasar=80
-# Should the bounce/blast also damage your own soldiers: 1 = yes, 0 = no
+# Sekme/patlama kendi askerlerine de hasar versin mi: 1 = evet, 0 = hayir
 top_dost_hasar=0
-# Cannons aim close to the ground instead of chest height (a short ball bounces into the line, a long one does not fly over heads)
+# Toplar gogus yerine yere yakin nisan alsin (kisa kalan gulle sekip hatta girer, uzun kalan kafalarin ustunden gecmez)
 top_nisan_yer=1
-# Height of the aim point above the ground (metres)
+# Nisan noktasi yerden kac metre yukarida
 top_nisan_yukseklik=0.4
-# How many metres in front of the target (towards the cannon) the aim point is
+# Nisan noktasi hedefin kac metre onunde (topa dogru)
 top_nisan_kisa_m=2
 
-# ---- v1.13.24: canister (close range) and barrel angle ----
-# When the enemy is close to the cannon, every shot fires a cone of canister (small balls) from the muzzle.
-# Canister range (metres, 0 = off), half angle of the cone (degrees), damage, max soldiers hit per shot
+# ---- v1.13.24: kartec (yakin mesafe) ve namlu acisi ----
+# Dusman topa yakinken her atista namludan koni seklinde kartec (misket) cikar.
+# Kartec menzili (metre, 0 = kapali), koninin yarim acisi (derece), hasar, bir atista en fazla vurulan asker
 top_kartec_menzil=100
 top_kartec_aci=6
 top_kartec_hasar=75
 top_kartec_max=8
-# Largest angle (degrees) the barrel can be lowered. Lets a cannon on a hill aim at an approaching enemy. 0 = do not change
+# Namlunun asagi egilebildigi en buyuk aci (derece). Tepedeki top yaklasan dusmana nisan alabilsin. 0 = degistirme
 top_asagi_aci=20
 
 # ---- v1.13.27 ----
-# Cannons aim with drag-free ballistics (the game's calculation always landed the ball 5-30 m long): 1 = yes, 0 = the game's calculation
+# Toplar surtunmesiz balistikle nisan alsin (oyunun hesabi gulleyi hep 5-30 m uzun dusuruyordu): 1 = evet, 0 = oyunun hesabi
 top_surtunmesiz_nisan=1
-# Do not pick a formation if trees/hills are between it and the cannon (the firing arc is checked): 1 = yes, 0 = no
+# Hedefle top arasinda agac/tepe varsa o birligi secme (atis yayi kontrol edilir): 1 = evet, 0 = hayir
 top_atis_hatti_kontrol=1
 
-# ---- v1.13.28: canister visuals ----
-# On a canister shot small balls fly instead of the big ball (visual only; damage uses the cone rule above).
-# Number of balls (a real 6-pounder heavy canister ~41, light canister ~85; at most 100)
+# ---- v1.13.28: kartec gorunumu ----
+# Kartec atisinda buyuk gulle yerine kucuk misketler ucar (sadece goruntu, hasar yukaridaki koni kuraliyla).
+# Misket sayisi (gercek 6 librelik agir kartec kutusu ~41, hafif kutu ~85; en fazla 100)
 top_kartec_parca=41
-# Ball size (relative to the big cannonball)
+# Misket boyu (buyuk gulleye gore oran)
 top_kartec_parca_boyut=0.35
-# Every Nth ball gets the big ball's smoke trail (3 = every 3rd ball, 1 = all, 0 = none)
+# Kacinci miskette buyuk gullenin duman izi olsun (3 = her 3 miskette bir, 1 = hepsinde, 0 = hic)
 top_kartec_duman_her=3
-# Ball visuals: 1 = on, 0 = off
+# Misket goruntusu: 1 = acik, 0 = kapali
 top_kartec_gorsel=1
-# Remove the big ball on a canister shot: 1 = yes, 0 = no (set 0 if it causes problems)
+# Kartec atisinda buyuk gulle silinsin: 1 = evet, 0 = hayir (sorun cikarsa 0 yap)
 top_kartec_gulle_sil=1
 
-# ---- v1.13.28: Ottoman gunners (artillery_ottoman_* troops) ----
-# 1 = Ottoman gunners are the best gunners, 0 = everyone the same
+# ---- v1.13.28: Osmanli topculari (artillery_ottoman_* askerleri) ----
+# 1 = Osmanli topculari en iyi topcular olsun, 0 = herkes ayni
 osmanli_topcu=1
-# Random scatter multiplier (0.4 = 60% less scatter)
+# Rastgele sapma carpani (0.4 = sapma %60 az)
 osmanli_sapma_carpan=0.4
-# Every Nth shot is exact (other gunners use top_tam_isabet_her)
+# Her kacinci atis tam isabet (diger topcular top_tam_isabet_her)
 osmanli_tam_isabet_her=3
-# Damage multiplier (bounce, blast, canister)
+# Hasar carpani (sekme, patlama, kartec)
 osmanli_hasar_carpan=1.3
-# Reload speed multiplier (1.4 = 40% faster)
+# Dolum hizi carpani (1.4 = %40 daha hizli)
 osmanli_dolum_hizi=1.4
 
-# ---- v1.13.29: every lord his own cannons ----
-# 1 = every lord in the army sets up cannons based on his own gunners (gunners/4, at least 1), 0 = the mod's old rule (at most 4 for the whole side)
+# ---- v1.13.29: her lord kendi toplari ----
+# 1 = ordudaki her lord kendi topcularina gore top kurar (topcu sayisi/4, en az 1), 0 = modun eski kurali (tum taraf en fazla 4)
 top_lord_basina=1
-# Maximum cannons one lord sets up
+# Bir lordun en fazla kuracagi top
 top_lord_basina_top=4
-# Maximum cannons for one side (one PC) (at most 12, because the mod's move order cannot handle more than 12)
+# Bir tarafin (bir bilgisayarin) en fazla top sayisi (modun hareket emri 12'den fazlasini kaldiramadigi icin en fazla 12)
 top_taraf_max_top=12
 
 # ---- v1.13.30 ----
-# Drag used in the aiming calculation (used when top_gulle_surtunme is 0; measured in 3 battles: 0.0040 for the game's value 0.003)
+# Nisan hesabindaki suruklenme (top_gulle_surtunme 0 ise kullanilir; 3 savasta olculen: oyunun 0.003 degeri icin 0.0040)
 top_hava_surtunmesi=0.0040
-# The cannon waits to fire while one of our own soldiers is in front of the muzzle (first 20 m) (at most 8 s): 1 = yes, 0 = no
+# Namlunun onunde (ilk 20 m) kendi askerimiz varsa top ates etmeyi beklesin (en fazla 8 sn): 1 = evet, 0 = hayir
 top_onunde_dost_bekle=1
 
-# ---- v1.13.32: balance (07.12 test: 40 balls knocked down 121 of a 209-man army in 1 minute) ----
-# Chance that a soldier on the bounce path is hit: at the start / at the end of the path (1 = everyone is hit for sure, old rule)
+# ---- v1.13.32: denge (07.12 testi: 40 gulle 209 kisilik ordunun 121'ini 1 dakikada dusurdu) ----
+# Sekme yolundaki bir askerin vurulma ihtimali: yolun basinda / sonunda (1 = herkes kesin vurulur, eski kural)
 top_sekme_isabet_yakin=0.6
 top_sekme_isabet_uzak=0.25
-# Sideways scatter of the ball (degrees, normal distribution; 0.5 = about 2.6 m at 300 m). Ottoman gunners x0.6. 0 = no scatter
+# Gullenin yana sapmasi (derece, normal dagilim; 0.5 = 300 m'de yaklasik 2.6 m). Osmanli topculari x0.6. 0 = sapma yok
 top_yan_sapma_derece=0.5
-# Real ball launch speed / cannon speed in the aiming calculation (measured from 101 shots in 3 battles: 1.24)
+# Nisan hesabinda gullenin gercek cikis hizi / topun hizi (3 savasta 101 atistan olculen: 1.24)
 top_nisan_hiz_carpan=1.24
 
-# ---- v1.13.34: range ----
-# Air drag of the field cannonball (range according to measurements). Game value 0.003 = ~390 m, 0.0015 = ~525 m, 0.001 = ~600 m,
-# 0.0006 = ~685 m. Siege engines are not affected. 0 = the game's value
+# ---- v1.13.34: menzil ----
+# Sahra topu gullesinin havadaki suruklenmesi (olcume gore menzil). Oyunun degeri 0.003 = ~390 m, 0.0015 = ~525 m, 0.001 = ~600 m,
+# 0.0006 = ~685 m. Kusatma makineleri etkilenmez. 0 = oyunun degeri
 top_gulle_surtunme=0.001
 
-# ---- v1.13.37: rate of fire ----
-# Minimum time between two shots of one cannon (seconds). Ottoman gunners divide this by osmanli_dolum_hizi (12 / 1.4 = ~8.6 s).
-# In the 07.12 test Ottoman cannons fired every ~6 s (~10 per minute). Drilled gunners of the period fired 2-3 per minute, the fastest 4-5.
-# 0 = no limit (old behaviour)
+# ---- v1.13.37: atis sikligi ----
+# Bir topun iki atisi arasindaki en az sure (saniye). Osmanli topculari bu sureyi osmanli_dolum_hizi'na boler (12 / 1.4 = ~8.6 sn).
+# 07.12 testinde Osmanli toplari ~6 sn'de bir atiyordu (dakikada ~10). Donemin talimli topculari dakikada 2-3, en hizli 4-5 atis.
+# 0 = sinir yok (eski davranis)
 top_atis_arasi=12

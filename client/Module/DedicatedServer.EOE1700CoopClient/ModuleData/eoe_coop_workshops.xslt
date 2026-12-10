@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- EOE1700 Co-op: workshop fix.
-     The game's own workshops (artisans, wood_WorkshopType) produce shields (shield, shield_2..4); in Europe1700 all
-     shields in these groups are not for sale (NotMerchandise), so these productions use up raw materials (hardwood, iron)
-     and produce NOTHING ("Workshop produces empty items"). This file only removes these production lines. -->
+<!-- EOE1700 Co-op: atolye duzeltmesi.
+     Oyunun kendi atolyeleri (artisans, wood_WorkshopType) kalkan (shield, shield_2..4) uretir; Europe1700'de bu
+     gruplardaki tum kalkanlar satilik degil (NotMerchandise), bu yuzden bu uretimler hammaddeyi (hardwood, iron)
+     harcayip HICBIR SEY uretmiyor ("Workshop produces empty items"). Bu dosya sadece bu uretim satirlarini kaldirir. -->
 <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
   <xsl:output method="xml" indent="yes"/>
   <xsl:template match="@*|node()">

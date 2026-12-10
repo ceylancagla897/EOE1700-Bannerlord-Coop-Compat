@@ -1,0 +1,36 @@
+# Empires of Europe 1700 content (belongs to the EoE team).
+# Generate locally with tools/make_server_map.py and tools/patch_europe1700_server.py.
+server/Module_DedicatedServer.EOE1700Compat/SceneObj/Main_map/
+server/Europe1700_server_overlay/SubModule.xml
+server/Europe1700_server_overlay/ModuleData/
+**/Bannerlord.EOEPatches.dll
+**/BattleArtilleryReworked.dll
+**/ClansResourceAdder.dll
+**/CustomizableClanTier.dll
+**/Europe1700.dll
+**/RF_BattleAI.dll
+**/EOE.CampaignAI.dll
+**/EOE.Configuration.dll
+**/conf_clans_resource_adder.xml
+
+# Local agent notes (personal paths)
+HANDOFF.md
+
+# Build / OS junk
+**/bin/Debug/
+**/obj/
+client/bin/
+*.user
+*.suo
+.vs/
+Thumbs.db
+Desktop.ini
+*.zip
+release_staging/
+*.yedek
+*.bak_*
+research/coop-decompiled/
+research/bar-decompiled/
+research/bannerlord_map.txt
+research/modules_detail.txt
+research/coop-pin-sha256.txt

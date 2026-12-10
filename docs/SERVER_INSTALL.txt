@@ -1,86 +1,81 @@
-EOE1700 + Bannerlord Co-op DEDICATED SERVER INSTALLATION (for the person hosting the server)
-===========================================================================================
-Package version: DedicatedServer.EOE1700Compat v0.5.6   (07.12.2026)
-For players: INSTALL.txt in the FRIEND (player) package (client v1.13.38)
+EOE1700 + Bannerlord Co-op DEDICATED SERVER INSTALLATION
+=======================================================
+Package: DedicatedServer.EOE1700Compat v0.6.0 + EOE1700ServerShim  (10.12.2026)
+Players: INSTALL.txt (client v1.13.40)
 
-Shortcuts:  CO-OP = C:\Program Files (x86)\Steam\steamapps\workshop\content\261550\3770450698
-            SM    = CO-OP\DedicatedServer\engine\Modules
-            DATA  = Documents\Mount and Blade II Bannerlord\CoopData\DedicatedServer
+Shortcuts used below:
+  GAME = ...\Mount & Blade II Bannerlord
+  KIT  = folder of BannerlordCoop-DedicatedServer-Win64-v0.1.8
+  SM   = KIT\engine\Modules
+  DATA = Documents\Mount and Blade II Bannerlord\CoopData\DedicatedServer
+  REPO = this repository / unpacked server package
 
-REQUIREMENTS: Bannerlord 1.4.8, from the Workshop Harmony v2.4.2.248 + Bannerlord Co-op v0.1.7 +
-Empires of Europe 1700 v1.4.7.1. If the person hosting the server will also play, first complete the
-player installation from the FRIEND package in full (unblocking, shader file and virtual memory included).
+REQUIREMENTS
+ - Bannerlord v1.5.7 + Europe1700 v1.5.7.1 on the game PC (source of the server copy)
+ - Co-op dedicated server kit v0.1.8
+ - Harmony (copy Bannerlord.Harmony from the game into SM)
+ - A NEW EoE save made with Co-op 0.1.8 + Europe1700, without relying on StoryMode listing hacks
+ - Steam running and signed in on the server PC before start
 
-0) BEFORE UNZIPPING: right-click the zip > Properties > "Unblock" > OK. Then unzip.
-   (Blocked DLLs do not load. To be sure after installing, in an administrator PowerShell:
-    Get-ChildItem "C:\Program Files (x86)\Steam\steamapps\workshop\content\261550\3770450698\DedicatedServer\engine\Modules" -Recurse -File | Unblock-File )
+0) UNBLOCK the package / kit Modules after copy (Administrator PowerShell):
+     Get-ChildItem "SM" -Recurse -File | Unblock-File
 
-1) Copy the Harmony and Europe1700 modules into the SM folder:
-   - the whole Harmony folder from the Workshop    ->  SM\Bannerlord.Harmony
-   - the whole Europe1700 folder from the Workshop ->  SM\Europe1700
-   (The folder names must be exactly these.)
+1) Copy Harmony into the kit:
+     GAME\Modules\Bannerlord.Harmony  ->  SM\Bannerlord.Harmony
 
-2) Rename the SM\Europe1700\Prefabs folder to  _Prefabs_disabled_on_server .
-   (On the server this folder causes a crash because of missing models; players keep it.)
+2) Full Europe1700 copy for the server:
+     Copy GAME\Modules\Europe1700  ->  SM\Europe1700
+   Then from REPO (build shim first if needed):
+     dotnet build REPO\server\shim\EOE1700ServerShim.csproj -c Release -p:KitDir="KIT"
+     py -3 REPO\tools\patch_europe1700_server.py "SM\Europe1700"
+   This:
+     - inserts EOE1700ServerShim as the first submodule
+     - tags BattleArtilleryReworked DedicatedServerType=none
+     - enables ClansResourceAdder / CustomizableClanTier on the server
+     - strips action_sets / collision_infos from project.mbproj
+     - sets grenade stack 2 -> 8
+     - copies EoE DLLs (+ EOE.CampaignAI / EOE.Configuration when present) into
+       SM\Europe1700\bin\Win64_Shipping_Server
+     - copies EOE1700ServerShim.dll there
+     - renames Prefabs -> _Prefabs_disabled_on_server
 
-3) Copy the CONTENTS of the "into_engine_Modules" folder of this package into the SM folder,
-   choose "replace" if asked. These are:
-   - DedicatedServer.EOE1700Compat (compatibility module, v0.5.6; including ModuleData\eoe_scene_profiles.txt)
-   - Europe1700\SubModule.xml, Europe1700\ModuleData\project.mbproj, Europe1700\bin\Win64_Shipping_Server\*
-   - Europe1700\ModuleData\items\items_guns.xml (grenade stack 2 -> 8, same as in the player package)
-   - Coop\ModuleData\coop_minor_factions.xml
-   Back up the originals somewhere before overwriting.
-   CHECK: SM\DedicatedServer.EOE1700Compat\SubModule.xml must say  v0.5.6 .
+3) Server map + compat module
+     py -3 REPO\tools\make_server_map.py "GAME\Modules\Europe1700" "REPO\server\Module_DedicatedServer.EOE1700Compat"
+     Copy REPO\server\Module_DedicatedServer.EOE1700Compat  ->  SM\DedicatedServer.EOE1700Compat
+   CHECK: SM\DedicatedServer.EOE1700Compat\SubModule.xml says v0.6.0
+   CHECK: SceneObj\Main_map\scene.xscene + navmesh.bin + atmosphere.xml exist
 
-4) SAVE FILE - NEW WORLD (the most common mistake)
-   If there is NO save with the name given in saveName, the server copies the game's own empty Calradia save
-   (default_new_game.sav) and CRASHES AT STARTUP with Europe1700. To prevent this:
-   - Start the game normally (only Harmony + Co-op + Europe1700 enabled, single player), start a New Game,
-     save once you are on the campaign map, and quit.
-   - Copy this .sav file into DATA\Game Saves\ and give it the same name as saveName (example: eoe1700.sav).
-   - To continue an existing world: copy that world's .sav file (from the old server's DATA\Game Saves\ folder).
-     If you move the server to another PC, the SAME .sav file must be used for the same world.
+4) Co-op data fix on the server
+     Overwrite SM\Coop\ModuleData\coop_minor_factions.xml
+     with REPO\coop\coop_minor_factions.xml (back up the original first).
 
-5) server-config.json
-   Start the server once and close it (so the config file is created). Then open DATA\server-config.json in Notepad:
-   - "saveName": "eoe1700",          (the file name from step 4, without .sav)
-   - "password": a password of your choice,
-   - "steam": true,
-   - "modules": ["DedicatedServer.EOE1700Compat","Bannerlord.Harmony","Europe1700"]
-     ORDER MATTERS: DedicatedServer.EOE1700Compat must be FIRST. A wrong list crashes the server.
-   Do NOT press the "Save Mods" button in the Co-op Dedicated Server Manager; it breaks the list.
+5) Save file (most common crash if missing)
+   - In the game (Harmony + Coop + Europe1700 + client module), New Game, save on the map.
+   - Copy that .sav to DATA\Game Saves\ and match the saveName in server-config.json
+     (example: eoe1700cooptest.sav).
 
-6) Speed lock (the other player slowing down on the map while someone is in battle) - optional
-   In Documents\Mount and Blade II Bannerlord\CoopData\mod-config.json:
-   "speedLimitWhilePlayersInBattle": false
-   (Back up the file first. This setting is read from the file on the server PC.)
+6) server-config.json (DATA\)
+   Start the server once so the file is created, then edit:
+     "saveName": "eoe1700cooptest"
+     "steam": true
+     "modules": ["DedicatedServer.EOE1700Compat","Bannerlord.Harmony","Europe1700", ...]
+   Do NOT use BannerlordCoopServerManager "Save Mods" to edit this list; it can break it.
+   The 0.1.8 server still reorders modules; the shim exists so Europe1700 can load Harmony.
 
-7) STEAM MUST BE RUNNING AND SIGNED IN BEFORE STARTING THE SERVER
-   A server started while Steam is closed does not register with Steam and is NOT VISIBLE in the friends list or search.
-   The log then says: "Steam unavailable ... direct connect only".
-   On a correct start the log should contain:
-     "[EOE1700Compat] server map load complete"
-     "Game server logged on"  and  "Steam lobby ... created"
-   If Steam is started later, close and restart the server.
+7) Steam must be running before the server starts.
+   Good log lines:
+     [EOE1700Compat] shim: assembly resolver installed ...
+     [EOE1700Compat] server map load complete
+     SERVING / Steam lobby created
 
-8) Memory: on a 16 GB RAM PC running both server and game at the same time, set virtual memory to 16-32 GB
-   (FRIEND package INSTALL.txt, step 5). Keep the server closed when you are not using it.
-
-9) Players join from the Steam friends list (with "steam": true no port forwarding is needed).
-
-10) BATTLE MAP SELECTION (v0.5.3 - v0.5.6)
-   In every field battle the server looks at the terrain around the battle location (desert, steppe, plain, water...)
-   and picks one of the best-fitting battle maps using the map data in eoe_scene_profiles.txt.
-   It also works in regions where Europe1700 assigns no battle maps. The log has a "battle scene: ..." line for every battle.
-   The game of a player playing on the server PC measures the trees on every new battle map and writes the result to
-   Documents\Mount and Blade II Bannerlord\EOE1700_scene_forest.txt; the server uses these measurements.
-   Do not delete this file. If the server moves to another PC, copy this file to the same place on the new PC.
+8) Optional: Documents\...\CoopData\mod-config.json
+     "speedLimitWhilePlayersInBattle": false
 
 TROUBLESHOOTING
- - Server crashes at startup: check the modules list (5) and the save file (4).
- - Server not visible: Steam (7).
- - "dependency conflict" for a player: the player's DLLs are blocked (step 0, INSTALL.txt).
- - Server logs: DATA\logs\coop-server-*.log  (the newest). If something goes wrong, send this file and
-   DATA\server-config.json (with the password removed).
+ - Exit code 5 / "Europe1700 could not be loaded correctly": shim missing or not first in SubModule.xml.
+ - Map is vanilla Calradia: Main_map missing under DedicatedServer.EOE1700Compat\SceneObj.
+ - Server not visible: Steam (step 7).
+ - Logs: DATA\logs\coop-server-*.log  (lines tagged [EOE1700Compat]).
 
-Note: if Steam updates Co-op, the files from steps 1-3 may be deleted; copy them again then.
+NOTE: Never modify Co-op's pinned DLLs. Changing Co-op XML (minor factions) is fine.
+EoE DLLs and the server map are produced on your PC; they are not redistributed by this project.

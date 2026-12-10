@@ -2,7 +2,7 @@
 <Module>
     <Name value="EOE1700 Co-op Client Fix"/>
     <Id value="DedicatedServer.EOE1700CoopClient"/>
-    <Version value="v1.13.38"/>
+    <Version value="v1.13.41"/>
     <SingleplayerModule value="true"/>
     <MultiplayerModule value="false"/>
     <DependedModules>

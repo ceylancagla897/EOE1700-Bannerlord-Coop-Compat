@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Build: dotnet build -c Release -p:GameDir="C:\...\Mount & Blade II Bannerlord" -p:CoopDir="C:\...\workshop\content\261550\3770450698" -->
+  <!-- Build: dotnet build -c Release -p:GameDir="C:\...\Mount & Blade II Bannerlord" -p:CoopDir="C:\...\Modules\Coop" -->
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
     <LangVersion>latest</LangVersion>
@@ -13,6 +13,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src\SubModule.cs;src\CanisterFx.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NETStandard.Library" Version="2.0.3" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="$(GameBin)\TaleWorlds.Core.dll" Private="false" />

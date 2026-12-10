@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- EOE1700 Co-op Client Fix: grenade (bs_throwing_bomb) stack size 2 -> 8.
-     Bannerlord applies this file to the merged Items XML of the modules loaded BEFORE this module
-     (MBObjectManager.CreateMergedXmlFile). So this module must load AFTER Europe1700. -->
+<!-- EOE1700 Co-op Client Fix: el bombasi (bs_throwing_bomb) istif miktari 2 -> 8.
+     Bannerlord bu dosyayi, bu modulden ONCE yuklenen modullerin birlestirilmis Items XML'ine uygular
+     (MBObjectManager.CreateMergedXmlFile). Bu yuzden bu modul Europe1700'den SONRA yuklenmeli. -->
 <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
   <xsl:output method="xml" indent="yes"/>
   <xsl:template match="@*|node()">

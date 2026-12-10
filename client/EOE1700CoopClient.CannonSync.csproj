@@ -8,13 +8,16 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Optimize>true</Optimize>
     <GameDir Condition="'$(GameDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Mount &amp; Blade II Bannerlord</GameDir>
-    <CoopDir Condition="'$(CoopDir)' == ''">C:\Program Files (x86)\Steam\steamapps\workshop\content\261550\3770450698</CoopDir>
+    <CoopDir Condition="'$(CoopDir)' == ''">$(GameDir)\Modules\Coop</CoopDir>
     <GameBin>$(GameDir)\bin\Win64_Shipping_Client</GameBin>
     <CoopBin>$(CoopDir)\bin\Win64_Shipping_Client</CoopBin>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src\CannonSync.cs" />
     <ProjectReference Include="EOE1700CoopClient.csproj" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NETStandard.Library" Version="2.0.3" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="$(GameBin)\TaleWorlds.Core.dll" Private="false" />
