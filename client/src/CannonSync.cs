@@ -1,4 +1,4 @@
-// DedicatedServer.EOE1700CoopClient - field-battle cannon sync for Co-op (v1.13.0)
+// DedicatedServer.EOE1700CoopClient - field-battle cannon sync for Co-op (v1.13.41)
 //
 // Verified in the decompiled code (BattleArtilleryReworked 1.4.0, Coop v0.1.7):
 //  * BattleArtilleryReworked.MissionBallista3 creates the field cannons (prefab "ballista3_a", class Ballista69)
@@ -140,9 +140,19 @@ namespace DedicatedServer.EOE1700CoopClient
                 MethodInfo place = _mb3Type.GetMethod("PlaceAllBallistas", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
                 if (place != null)
                 {
-                    new HarmonyProxy("DedicatedServer.EOE1700CoopClient.cannonsync").Patch(place,
-                        prefix: typeof(CannonSync).GetMethod(nameof(PlaceAllPrefix), BindingFlags.NonPublic | BindingFlags.Static));
+                    var hPlace = new HarmonyProxy("DedicatedServer.EOE1700CoopClient.cannonsync");
+                    hPlace.Patch(place, prefix: typeof(CannonSync).GetMethod(nameof(PlaceAllPrefix), BindingFlags.NonPublic | BindingFlags.Static));
                     Log("patched MissionBallista3.PlaceAllBallistas (enemy cannons only for locally controlled artillery)");
+                    // v1.13.41 (Coodsz): if we skip enemy place because the Co-op session is not ready yet, BAR still
+                    // sets EnemyAllBallistaDeployed=true right after — reset it in OnMissionTick postfix so it retries.
+                    MethodInfo tick = _mb3Type.GetMethod("OnMissionTick", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(float) }, null);
+                    _fEnemyDeployed = _mb3Type.GetField("EnemyAllBallistaDeployed", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    if (tick != null && _fEnemyDeployed != null)
+                    {
+                        hPlace.Patch(tick, postfix: typeof(CannonSync).GetMethod(nameof(EnemyPlaceTickPostfix), BindingFlags.NonPublic | BindingFlags.Static));
+                        Log("patched MissionBallista3.OnMissionTick (retry enemy cannons after Co-op session ready)");
+                    }
+                    else Log("enemy-cannon defer reset: tick/field missing (tick=" + (tick != null) + " field=" + (_fEnemyDeployed != null) + ")");
                 }
                 else Log("MissionBallista3.PlaceAllBallistas not found");
             }
@@ -158,8 +168,10 @@ namespace DedicatedServer.EOE1700CoopClient
                 if (shoot != null && add != null)
                 {
                     var h = new HarmonyProxy("DedicatedServer.EOE1700CoopClient.cannonfire");
+                    // v1.13.41 (Coodsz): clear _capturing in a Harmony finalizer so it always runs even if Shoot throws
                     h.Patch(shoot, prefix: typeof(CannonSync).GetMethod(nameof(ShootPrefix), BindingFlags.NonPublic | BindingFlags.Static),
-                                   postfix: typeof(CannonSync).GetMethod(nameof(ShootPostfix), BindingFlags.NonPublic | BindingFlags.Static));
+                                   postfix: typeof(CannonSync).GetMethod(nameof(ShootPostfix), BindingFlags.NonPublic | BindingFlags.Static),
+                                   finalizer: typeof(CannonSync).GetMethod(nameof(ShootFinalizer), BindingFlags.NonPublic | BindingFlags.Static));
                     h.Patch(add, postfix: typeof(CannonSync).GetMethod(nameof(AddMissilePostfix), BindingFlags.NonPublic | BindingFlags.Static));
                     Log("patched Ballista69.ShootProjectileAux + Mission.AddCustomMissile (cannon shots sent to the other player)");
                 }
@@ -273,9 +285,13 @@ namespace DedicatedServer.EOE1700CoopClient
 
         [ThreadStatic] private static RangedSiegeWeapon _capturing;
         private static int _shotLogs;
+        private static FieldInfo _fEnemyDeployed;
+        private static bool _deferEnemyPlace;
+        private static int _deferLogs, _invalidMsgLogs;
 
         private static void ShootPrefix(object __instance) { _capturing = __instance as RangedSiegeWeapon; }
         private static void ShootPostfix() { _capturing = null; }
+        private static Exception ShootFinalizer(Exception __exception) { _capturing = null; return __exception; }
 
         private static void AddMissilePostfix(Agent shooterAgent, MissionWeapon missileWeapon, Vec3 position, Vec3 direction, Mat3 orientation, float baseSpeed, float speed)
         {
@@ -284,6 +300,63 @@ namespace DedicatedServer.EOE1700CoopClient
             _capturing = null;
             try { _active?.SendFire(w, shooterAgent, position, direction, orientation, baseSpeed, speed, missileWeapon.Item); }
             catch (Exception e) { Log("cannon shot send error: " + e.Message); }
+        }
+
+        // True when this mission already has a Co-op battle session (instance + our controller id).
+        private static bool IsBattleSessionReady()
+        {
+            try
+            {
+                Mission m = Mission.Current;
+                if (m == null) return false;
+                CoopBattleController c = m.GetMissionBehavior<CoopBattleController>();
+                if (c == null) return false;
+                IBattleSession s = c.Session;
+                return s != null && s.HasInstance && s.InstanceId != null && s.OwnControllerId != null;
+            }
+            catch { return false; }
+        }
+
+        private static void EnemyPlaceTickPostfix(object __instance)
+        {
+            if (!_deferEnemyPlace || _fEnemyDeployed == null || __instance == null) return;
+            _deferEnemyPlace = false;
+            try
+            {
+                _fEnemyDeployed.SetValue(__instance, false);
+                if (_deferLogs++ < 8) Log("enemy cannon deploy flag cleared — will retry when Co-op session is ready");
+            }
+            catch (Exception e) { Log("enemy deploy reset error: " + e.Message); }
+        }
+
+        private static bool IsValidState(EoeCannonState s)
+        {
+            if (s == null || string.IsNullOrEmpty(s.InstanceId) || string.IsNullOrEmpty(s.Owner)) return false;
+            if (s.Seq < 1 || s.Seq > 100000) return false;
+            if (s.Frame == null || s.Frame.Length != 12 || !AllFinite(s.Frame)) return false;
+            if (s.Side < -1 || s.Side > 2) return false;
+            if (!string.IsNullOrEmpty(s.Prefab) && !string.Equals(s.Prefab, Prefab, StringComparison.Ordinal)) return false;
+            if (float.IsNaN(s.Direction) || float.IsInfinity(s.Direction) || float.IsNaN(s.ReleaseAngle) || float.IsInfinity(s.ReleaseAngle)) return false;
+            return true;
+        }
+
+        private static bool IsValidFired(EoeCannonFired f)
+        {
+            if (f == null || string.IsNullOrEmpty(f.InstanceId) || string.IsNullOrEmpty(f.Owner)) return false;
+            if (f.Seq < 1 || f.Seq > 100000) return false;
+            if (f.Position == null || f.Position.Length != 3 || !AllFinite(f.Position)) return false;
+            if (f.Direction == null || f.Direction.Length != 3 || !AllFinite(f.Direction)) return false;
+            if (f.Orientation != null && (f.Orientation.Length != 9 || !AllFinite(f.Orientation))) return false;
+            if (float.IsNaN(f.BaseSpeed) || float.IsInfinity(f.BaseSpeed) || float.IsNaN(f.Speed) || float.IsInfinity(f.Speed)) return false;
+            if (f.Speed < 0f || f.Speed > 5000f) return false;
+            if (string.IsNullOrEmpty(f.MissileItemId) || f.MissileItemId.Length > 128) return false;
+            return true;
+        }
+
+        private static bool AllFinite(float[] a)
+        {
+            for (int i = 0; i < a.Length; i++) if (float.IsNaN(a[i]) || float.IsInfinity(a[i])) return false;
+            return true;
         }
 
         public static void AddTo(Mission mission)
@@ -312,8 +385,18 @@ namespace DedicatedServer.EOE1700CoopClient
         private sealed class Receiver
         {
             internal readonly ConcurrentQueue<IMessage> Incoming = new ConcurrentQueue<IMessage>();
-            public void OnState(MessagePayload<EoeCannonState> p) { if (p?.What != null) Incoming.Enqueue(p.What); }
-            public void OnFired(MessagePayload<EoeCannonFired> p) { if (p?.What != null) Incoming.Enqueue(p.What); }
+            public void OnState(MessagePayload<EoeCannonState> p)
+            {
+                if (p?.What == null) return;
+                if (!IsValidState(p.What)) { if (_invalidMsgLogs++ < 8) Log("dropped invalid EoeCannonState"); return; }
+                Incoming.Enqueue(p.What);
+            }
+            public void OnFired(MessagePayload<EoeCannonFired> p)
+            {
+                if (p?.What == null) return;
+                if (!IsValidFired(p.What)) { if (_invalidMsgLogs++ < 8) Log("dropped invalid EoeCannonFired"); return; }
+                Incoming.Enqueue(p.What);
+            }
             public void OnLocalFire(MessagePayload<SiegeWeaponFired> p)
             {
                 try { _active?.HandleLocalFire(p?.What); }
@@ -340,13 +423,20 @@ namespace DedicatedServer.EOE1700CoopClient
 
         // Enemy cannons (MissionBallista3.PlaceAllBallistas with allyside=false) only if this client controls
         // at least one artillery agent of that formation.
+        // v1.13.41 (Coodsz): also wait until the Co-op battle session exists, otherwise both PCs can place enemy guns.
         private static bool PlaceAllPrefix(object __instance, bool allyside, int explicitspawncount)
         {
             try
             {
-                Log("PlaceAllBallistas called: allyside=" + allyside + " spawnCount=" + explicitspawncount + " (sync active=" + (_active != null) + ")");
-                var logic = _active;
-                if (logic == null || allyside || _fEnemyFormation == null) return true;
+                Log("PlaceAllBallistas called: allyside=" + allyside + " spawnCount=" + explicitspawncount + " (sync active=" + (_active != null) + " session=" + IsBattleSessionReady() + ")");
+                if (allyside) return true;
+                if (!IsBattleSessionReady())
+                {
+                    _deferEnemyPlace = true;
+                    if (_deferLogs++ < 8) Log("enemy cannons deferred: Co-op battle session not ready yet");
+                    return false;
+                }
+                if (_fEnemyFormation == null) return true;
                 var formation = _fEnemyFormation.GetValue(__instance) as Formation;
                 INetworkAgentRegistry reg = null;
                 if (formation == null || !ContainerProvider.TryResolve<INetworkAgentRegistry>(out reg) || reg == null) return true;
@@ -902,23 +992,26 @@ namespace DedicatedServer.EOE1700CoopClient
             private int _spawnLogs;
             private void SpawnLog(string m) { if (_spawnLogs++ < 12) Log("mirror shot: " + m); }
 
-            // v1.13.19: the old rule only accepted a network-controlled agent (Controller == None); on a PC where every
-            // agent is AI-controlled none exists and the cannonball was dropped (friend's log 06.12: "no shooter agent
-            // found" x2). Prefer a soldier of the cannon's own side (so hits count for the right side), any controller.
+            // v1.13.41 (Coodsz): stand-in shooter ONLY from the other player's troops (not locally controlled).
+            // Using a local soldier here could apply damage twice (owner already simulated the hit). Prefer same side.
+            // If no remote agent exists, skip the ball (muzzle FX/sound already played in ApplyFire).
             private Agent FindStandInShooter(BattleSideEnum side = BattleSideEnum.None)
             {
+                INetworkAgentRegistry reg = null;
+                bool hasReg = ContainerProvider.TryResolve<INetworkAgentRegistry>(out reg) && reg != null;
                 var agents = Mission.Agents;
-                Agent sameSideNet = null, sameSide = null, any = null;
+                Agent sameSideRemote = null, anyRemote = null;
                 for (int i = 0; i < agents.Count; i++)
                 {
                     Agent a = agents[i];
                     if (a == null || !a.IsHuman || !a.IsActive()) continue;
+                    bool remote = hasReg ? !reg.IsLocallyControlled(a) : (a.Controller == AgentControllerType.None);
+                    if (!remote) continue;
                     bool same = side != BattleSideEnum.None && a.Team != null && a.Team.Side == side;
-                    if (same && a.Controller == AgentControllerType.None) { sameSideNet = a; break; }
-                    if (same && sameSide == null && !a.IsMainAgent) sameSide = a;
-                    if (any == null && a.Controller == AgentControllerType.None) any = a;
+                    if (same) { sameSideRemote = a; break; }
+                    if (anyRemote == null) anyRemote = a;
                 }
-                return sameSideNet ?? sameSide ?? any;
+                return sameSideRemote ?? anyRemote;
             }
 
             // ----- helpers -----

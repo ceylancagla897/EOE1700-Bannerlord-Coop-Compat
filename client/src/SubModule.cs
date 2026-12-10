@@ -69,7 +69,7 @@ namespace DedicatedServer.EOE1700CoopClient
         protected override void OnSubModuleLoad()
         {
             base.OnSubModuleLoad();
-            Log("loaded (v1.13.40)");
+            Log("loaded (v1.13.41)");
             ReadSettings();
             try { ApplyMusicPatch(); }
             catch (Exception e) { Log("battle music patch error: " + e.Message); }
@@ -2124,13 +2124,21 @@ namespace DedicatedServer.EOE1700CoopClient
             });
         }
 
-        public void Patch(MethodBase original, MethodInfo prefix = null, MethodInfo postfix = null)
+        public void Patch(MethodBase original, MethodInfo prefix = null, MethodInfo postfix = null, MethodInfo finalizer = null)
         {
+            // HarmonyLib.Harmony.Patch(original, prefix, postfix, transpiler, finalizer, ...)
             ParameterInfo[] ps = _patch.GetParameters();
             var args = new object[ps.Length];
             args[0] = original;
-            args[1] = prefix == null ? null : Activator.CreateInstance(_hm, prefix);
-            args[2] = postfix == null ? null : Activator.CreateInstance(_hm, postfix);
+            for (int i = 1; i < ps.Length; i++)
+            {
+                string n = (ps[i].Name ?? "").ToLowerInvariant();
+                MethodInfo m = null;
+                if (n == "prefix" || (n.Length == 0 && i == 1)) m = prefix;
+                else if (n == "postfix" || (n.Length == 0 && i == 2)) m = postfix;
+                else if (n == "finalizer" || (n.Length == 0 && i == 4)) m = finalizer;
+                args[i] = m == null ? null : Activator.CreateInstance(_hm, m);
+            }
             _patch.Invoke(_harmony, args);
         }
     }

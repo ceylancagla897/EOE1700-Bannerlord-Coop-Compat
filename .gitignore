@@ -19,6 +19,7 @@ HANDOFF.md
 # Build / OS junk
 **/bin/Debug/
 **/obj/
+client/bin/
 *.user
 *.suo
 .vs/
@@ -26,3 +27,10 @@ Thumbs.db
 Desktop.ini
 *.zip
 release_staging/
+*.yedek
+*.bak_*
+research/coop-decompiled/
+research/bar-decompiled/
+research/bannerlord_map.txt
+research/modules_detail.txt
+research/coop-pin-sha256.txt

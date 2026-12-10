@@ -15,6 +15,9 @@
     <Compile Include="src\SubModule.cs;src\CanisterFx.cs" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="NETStandard.Library" Version="2.0.3" />
+  </ItemGroup>
+  <ItemGroup>
     <Reference Include="$(GameBin)\TaleWorlds.Core.dll" Private="false" />
     <Reference Include="$(GameBin)\TaleWorlds.Library.dll" Private="false" />
     <Reference Include="$(GameBin)\TaleWorlds.MountAndBlade.dll" Private="false" />
