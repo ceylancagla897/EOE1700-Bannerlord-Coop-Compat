@@ -38,23 +38,25 @@ top_hedef_secimi=1
 top_tam_isabet_her=5
 
 # Top gullesinin cikis hizi (m/s). Menzili belirler. Europe varsayilani 80, oyun varsayilani 120. 0 = degistirme
-top_mermi_hizi=110
+# v1.13.42 denge: 110 cok uzun menzil + yuksek hasar hissi veriyordu -> 95
+top_mermi_hizi=95
 # Toplarin saga-sola donebildigi toplam aci (derece). Mod varsayilani 90. 0 = degistirme
 top_yatay_aci=90
 
 # ---- v1.13.23: gulle hasari ve nisan ----
 # Gulle yere/askere ilk carptiginda ileri dogru sekerek hattan gecer (gercek top gullesi gibi).
 # Sekme hattinin uzunlugu (metre, 0 = kapali)
-top_sekme_mesafe=25
+# v1.13.42 denge: 25m/150 hasar cok eziciydi (log: tek isabette lane+blast ~10 asker)
+top_sekme_mesafe=16
 # Sekme hattindaki askere verilen hasar (hattin sonuna dogru azalir)
-top_sekme_hasar=150
+top_sekme_hasar=85
 # Sekme hattinin yari genisligi (metre)
-top_sekme_genislik=1.2
+top_sekme_genislik=1.0
 # Bir gullenin sekme ile ve patlama ile en fazla vurabilecegi asker sayisi (her biri icin ayri)
-top_sekme_max=6
+top_sekme_max=3
 # Carpma noktasindaki patlama yaricapi (metre, 0 = kapali) ve merkezdeki hasar (kenara dogru azalir)
-top_patlama_yaricap=3
-top_patlama_hasar=80
+top_patlama_yaricap=2.2
+top_patlama_hasar=40
 # Sekme/patlama kendi askerlerine de hasar versin mi: 1 = evet, 0 = hayir
 top_dost_hasar=0
 # Toplar gogus yerine yere yakin nisan alsin (kisa kalan gulle sekip hatta girer, uzun kalan kafalarin ustunden gecmez)
@@ -67,12 +69,42 @@ top_nisan_kisa_m=2
 # ---- v1.13.24: kartec (yakin mesafe) ve namlu acisi ----
 # Dusman topa yakinken her atista namludan koni seklinde kartec (misket) cikar.
 # Kartec menzili (metre, 0 = kapali), koninin yarim acisi (derece), hasar, bir atista en fazla vurulan asker
-top_kartec_menzil=100
-top_kartec_aci=6
-top_kartec_hasar=75
-top_kartec_max=8
+# v1.13.42 denge: 100m kartec gercekci degil; logda 70-95 m'de surekli 8 isabet -> yakin savas ezmesi
+top_kartec_menzil=50
+top_kartec_aci=5
+top_kartec_hasar=40
+top_kartec_max=4
 # Namlunun asagi egilebildigi en buyuk aci (derece). Tepedeki top yaklasan dusmana nisan alabilsin. 0 = degistirme
 top_asagi_aci=20
+
+# ---- v1.13.48: kusatma HAVAN (Trebuchet) HIGH lob ----
+# Vacuum @48 m/s: 80m→high~80° … 180m→65°. Pencere 55..82. Yalniz Trebuchet/FireTrebuchet.
+# Ballista69 (6 libre) ve sahra: eski duz/nizami top (95 m/s). Mangonel: hafif elev, Havan hizi yok.
+# Log: "havan lob tuned" / "GetTargetReleaseAngle -> HIGH lob (Havan/Trebuchet only)".
+# v1.13.51: drag HIGH lob (vacuum@48 short 30-60m). hiz=55, asagi=52; field cannons unchanged.
+top_havan_kusatma=1
+top_havan_hiz=55
+top_havan_yukari_aci=82
+top_havan_asagi_aci=52
+
+# ---- v1.13.56: HAVAN ATIS KONTROLU ----
+# Havan artik kendi hedefini secer: once dusman toplari, yoksa en kalabalik dusman grubu (sur arkasi dahil).
+# Gorus hatti gerekmez; sadece mermi yayinin sura/kuleye carpip carpmadigi kontrol edilir.
+# Her dusen mermi olculur, sonraki atis kaydirilir (gercek havanci gibi). Log: "havan target/fire/land".
+# 1 = acik, 0 = oyunun eski mancinik zekasi
+havan_atis_kontrol=1
+# Hedef: 0 = once toplar sonra kalabalik, 1 = sadece kalabalik, 2 = sadece toplar
+havan_hedef=0
+# Havan mermisi patlamasi: yaricap (m), en yakindaki hasar, en fazla kac kisi
+havan_patlama_yaricap=5
+havan_patlama_hasar=120
+havan_patlama_max=8
+# Dusen mermiye gore nisan duzeltme: 1 = evet
+havan_duzeltme=1
+# Kendi askerlerimize bu kadar metreden yakin hedefe atma
+havan_dost_mesafe=15
+# Bundan yakin hedefe atma (m)
+havan_min_menzil=40
 
 # ---- v1.13.27 ----
 # Toplar surtunmesiz balistikle nisan alsin (oyunun hesabi gulleyi hep 5-30 m uzun dusuruyordu): 1 = evet, 0 = oyunun hesabi
@@ -83,11 +115,12 @@ top_atis_hatti_kontrol=1
 # ---- v1.13.28: kartec gorunumu ----
 # Kartec atisinda buyuk gulle yerine kucuk misketler ucar (sadece goruntu, hasar yukaridaki koni kuraliyla).
 # Misket sayisi (gercek 6 librelik agir kartec kutusu ~41, hafif kutu ~85; en fazla 100)
-top_kartec_parca=41
+# v1.13.42: 41 misket + duman GPU'yu yoruyordu (oturum sonu CreateBuffer / cihaz askida); 20 + daha az duman
+top_kartec_parca=20
 # Misket boyu (buyuk gulleye gore oran)
 top_kartec_parca_boyut=0.35
 # Kacinci miskette buyuk gullenin duman izi olsun (3 = her 3 miskette bir, 1 = hepsinde, 0 = hic)
-top_kartec_duman_her=3
+top_kartec_duman_her=5
 # Misket goruntusu: 1 = acik, 0 = kapali
 top_kartec_gorsel=1
 # Kartec atisinda buyuk gulle silinsin: 1 = evet, 0 = hayir (sorun cikarsa 0 yap)
@@ -101,9 +134,10 @@ osmanli_sapma_carpan=0.4
 # Her kacinci atis tam isabet (diger topcular top_tam_isabet_her)
 osmanli_tam_isabet_her=3
 # Hasar carpani (sekme, patlama, kartec)
-osmanli_hasar_carpan=1.3
+# v1.13.42 denge: 1.3 fazla eziciydi
+osmanli_hasar_carpan=1.1
 # Dolum hizi carpani (1.4 = %40 daha hizli)
-osmanli_dolum_hizi=1.4
+osmanli_dolum_hizi=1.15
 
 # ---- v1.13.29: her lord kendi toplari ----
 # 1 = ordudaki her lord kendi topcularina gore top kurar (topcu sayisi/4, en az 1), 0 = modun eski kurali (tum taraf en fazla 4)
@@ -121,8 +155,9 @@ top_onunde_dost_bekle=1
 
 # ---- v1.13.32: denge (07.12 testi: 40 gulle 209 kisilik ordunun 121'ini 1 dakikada dusurdu) ----
 # Sekme yolundaki bir askerin vurulma ihtimali: yolun basinda / sonunda (1 = herkes kesin vurulur, eski kural)
-top_sekme_isabet_yakin=0.6
-top_sekme_isabet_uzak=0.25
+# v1.13.42 denge: biraz daha fazla iskalama
+top_sekme_isabet_yakin=0.45
+top_sekme_isabet_uzak=0.18
 # Gullenin yana sapmasi (derece, normal dagilim; 0.5 = 300 m'de yaklasik 2.6 m). Osmanli topculari x0.6. 0 = sapma yok
 top_yan_sapma_derece=0.5
 # Nisan hesabinda gullenin gercek cikis hizi / topun hizi (3 savasta 101 atistan olculen: 1.24)
@@ -137,4 +172,5 @@ top_gulle_surtunme=0.001
 # Bir topun iki atisi arasindaki en az sure (saniye). Osmanli topculari bu sureyi osmanli_dolum_hizi'na boler (12 / 1.4 = ~8.6 sn).
 # 07.12 testinde Osmanli toplari ~6 sn'de bir atiyordu (dakikada ~10). Donemin talimli topculari dakikada 2-3, en hizli 4-5 atis.
 # 0 = sinir yok (eski davranis)
-top_atis_arasi=12
+# v1.13.42 denge: biraz daha yavas tempo
+top_atis_arasi=15

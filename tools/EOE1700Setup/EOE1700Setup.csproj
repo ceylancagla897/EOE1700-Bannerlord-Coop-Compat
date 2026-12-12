@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>EOE1700_Coop_Kurulum</AssemblyName>
+    <RootNamespace>EOE1700Setup</RootNamespace>
+    <Version>1.3.8</Version>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Packages\EOE1700_Coop_client_v1.13.60_coopsafe.zip" LogicalName="EOE1700_Coop_client.zip" />
+    <EmbeddedResource Include="Packages\EOE1700_Coop_server_v0.6.0_kurulum.zip" LogicalName="EOE1700_Coop_server.zip" />
+    <EmbeddedResource Include="Packages\EOE1700_TR_coop_uyumlu.zip" LogicalName="EOE1700_TR_coop.zip" />
+    <EmbeddedResource Include="Packages\EOE1700_Sound_coop_uyumlu.zip" LogicalName="EOE1700_Sound_coop.zip" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="SharpCompress" Version="0.40.0" />
+  </ItemGroup>
+</Project>

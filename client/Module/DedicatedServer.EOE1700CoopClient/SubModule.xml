@@ -2,12 +2,14 @@
 <Module>
     <Name value="EOE1700 Co-op Client Fix"/>
     <Id value="DedicatedServer.EOE1700CoopClient"/>
-    <Version value="v1.13.41"/>
+    <Version value="v1.13.60"/>
     <SingleplayerModule value="true"/>
     <MultiplayerModule value="false"/>
     <DependedModules>
-        <DependedModule Id="Bannerlord.Harmony"/>
-        <DependedModule Id="Coop"/>
+        <!-- Editor: Harmony wEditor MonoMod TypeInit crash (rgl_log_17500). Mesh icin Harmony kapali acilabilsin.
+             Normal oyun/co-op'ta Harmony acik. -->
+        <DependedModule Id="Bannerlord.Harmony" Optional="true"/>
+        <DependedModule Id="Coop" Optional="true"/>
     </DependedModules>
     <DependedModuleMetadatas>
         <DependedModuleMetadata id="Europe1700" order="LoadBeforeThis" />
@@ -21,6 +23,17 @@
                 <Tag key="DedicatedServerType" value="none" />
             </Tags>
         </SubModule>
+        <!-- RTS Camera v5.5.5 (MIT, Li Zhenhuan, RTSCamera_LICENSE.txt). Runs inside this module because Co-op rejects extra modules.
+             Co-op unsafe parts are switched off by our DLL (RtsCameraCoop.cs). -->
+        <SubModule>
+            <Name value="RTSCameraSubModule"/>
+            <DLLName value="RTSCamera.dll"/>
+            <SubModuleClassType value="RTSCamera.RTSCameraSubModule"/>
+            <Tags>
+                <Tag key="DedicatedServerType" value="none" />
+                <Tag key="IsNoRenderModeElement" value="false" />
+            </Tags>
+        </SubModule>
     </SubModules>
     <Xmls>
         <XmlNode>
@@ -28,6 +41,12 @@
         </XmlNode>
         <XmlNode>
             <XmlName id="WorkshopTypes" path="eoe_coop_workshops"/>
+        </XmlNode>
+        <XmlNode>
+            <XmlName id="GameText" path="rtscamera_module_strings"/>
+        </XmlNode>
+        <XmlNode>
+            <XmlName id="GameText" path="rtscamera_missionlibrary"/>
         </XmlNode>
     </Xmls>
 </Module>

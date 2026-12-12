@@ -1,4 +1,4 @@
-// DedicatedServer.EOE1700CoopClient - field-battle cannon sync for Co-op (v1.13.41)
+// DedicatedServer.EOE1700CoopClient - field-battle cannon sync for Co-op (v1.13.42)
 //
 // Verified in the decompiled code (BattleArtilleryReworked 1.4.0, Coop v0.1.7):
 //  * BattleArtilleryReworked.MissionBallista3 creates the field cannons (prefab "ballista3_a", class Ballista69)
@@ -71,6 +71,18 @@ namespace DedicatedServer.EOE1700CoopClient
         [ProtoMember(8)] public float BaseSpeed;
         [ProtoMember(9)] public float Speed;
         [ProtoMember(10)] public string MissileItemId;
+        [ProtoMember(11)] public float Drag;            // v1.13.58 (Coodsz 7): owner's top_gulle_surtunme, the mirror ball uses it
+    }
+
+    // v1.13.58 (Coodsz 7): Co-op never checks DedicatedServer.* modules, so the players tell each other their version and settings.
+    [ProtoContract(SkipConstructor = true)]
+    public class EoeModHello : IMessage
+    {
+        [ProtoMember(1)] public string InstanceId;
+        [ProtoMember(2)] public string Owner;
+        [ProtoMember(3)] public string Version;
+        [ProtoMember(4)] public string SettingsHash;
+        [ProtoMember(5)] public float Drag;
     }
 
     public static class CannonSync
@@ -134,6 +146,17 @@ namespace DedicatedServer.EOE1700CoopClient
             _receiver = new Receiver();
             // v1.13.23: the round shot damage in the main DLL must skip balls of mirror cannons (the owner applies it)
             SubModule.IsMirrorCannon = o => { var a = _active; return a != null && a.IsMirror(o); };
+            // v1.13.53: Havan (Trebuchet) AI/telemetry only on the Co-op simulating client — prevents double cluster retarget.
+            SubModule.IsSiegeSimulatedHere = mo =>
+            {
+                try
+                {
+                    if (mo == null) return false;
+                    if (_active == null) return true; // solo / not in our battle hook yet
+                    return SiegeMissionAuthorityGate.IsMachineSimulatedLocally(mo.Id.Id);
+                }
+                catch { return true; }
+            };
             MessageBroker.Instance.Subscribe<SiegeWeaponFired>(_receiver.OnLocalFire);
             if (_mb3Type != null)
             {
@@ -350,6 +373,7 @@ namespace DedicatedServer.EOE1700CoopClient
             if (float.IsNaN(f.BaseSpeed) || float.IsInfinity(f.BaseSpeed) || float.IsNaN(f.Speed) || float.IsInfinity(f.Speed)) return false;
             if (f.Speed < 0f || f.Speed > 5000f) return false;
             if (string.IsNullOrEmpty(f.MissileItemId) || f.MissileItemId.Length > 128) return false;
+            if (float.IsNaN(f.Drag) || float.IsInfinity(f.Drag) || f.Drag < 0f || f.Drag > 0.05f) return false;
             return true;
         }
 
@@ -372,9 +396,11 @@ namespace DedicatedServer.EOE1700CoopClient
             {
                 try { _subscribedBroker.Unsubscribe<EoeCannonState>(_receiver.OnState); } catch { }
                 try { _subscribedBroker.Unsubscribe<EoeCannonFired>(_receiver.OnFired); } catch { }
+                try { _subscribedBroker.Unsubscribe<EoeModHello>(_receiver.OnHello); } catch { }
             }
             broker.Subscribe<EoeCannonState>(_receiver.OnState);
             broker.Subscribe<EoeCannonFired>(_receiver.OnFired);
+            broker.Subscribe<EoeModHello>(_receiver.OnHello);
             _subscribedBroker = broker;
             Log("subscribed to battle messages");
         }
@@ -385,6 +411,14 @@ namespace DedicatedServer.EOE1700CoopClient
         private sealed class Receiver
         {
             internal readonly ConcurrentQueue<IMessage> Incoming = new ConcurrentQueue<IMessage>();
+            internal readonly ConcurrentQueue<EoeModHello> Hellos = new ConcurrentQueue<EoeModHello>();
+            public void OnHello(MessagePayload<EoeModHello> p)
+            {
+                var h = p?.What;
+                if (h == null || string.IsNullOrEmpty(h.Owner) || h.Owner.Length > 128
+                    || (h.Version != null && h.Version.Length > 64) || (h.SettingsHash != null && h.SettingsHash.Length > 64)) return;
+                if (Hellos.Count < 64) Hellos.Enqueue(h);
+            }
             public void OnState(MessagePayload<EoeCannonState> p)
             {
                 if (p?.What == null) return;
@@ -412,6 +446,10 @@ namespace DedicatedServer.EOE1700CoopClient
             public float LastDir, LastRel;
             public bool LastDestroyed;
             public float LastSent = -100f;
+            // v1.13.42: crew=NO recovery (11.12 session: users=0/1, PilotAgent null → gun never fires)
+            public float CrewlessSince = -1f;
+            public int RecrewAttempts;
+            public float LastRecrewTry = -100f;
         }
 
         private sealed class Mirror
@@ -645,6 +683,7 @@ namespace DedicatedServer.EOE1700CoopClient
                 try
                 {
                     if (!Ready()) { DrainDiscard(); return; }
+                    try { TickModHello(dt); } catch (Exception he) { if (_helloErr++ < 3) Log("mod hello error: " + he.Message); }
                     if ((!_isField && !SiegeSyncOn) || _network == null) { DrainDiscard(); return; }
                     _active = this;
                     if (!_announced) { _announced = true; Log("active in " + (_isField ? "field" : "siege") + " battle " +_session.InstanceId + " as " + _session.OwnControllerId + " (host=" + _session.IsLocalHost + ")"); }
@@ -658,6 +697,9 @@ namespace DedicatedServer.EOE1700CoopClient
                     if (_diagTimer <= 0f && _diagLines < 60) { _diagTimer = 5f; DiagnoseCannons(); }
                     _crewTimer -= dt;
                     if (_crewTimer <= 0f && _crewLines < 60) { _crewTimer = 5f; DiagnoseCrews(); }
+                    // v1.13.42: re-assign AI crew on owned/simulated guns that stay PilotAgent=null (no Co-op DLL touch)
+                    _recrewTimer -= dt;
+                    if (_recrewTimer <= 0f) { _recrewTimer = 3f; TryRecrewOwned(); }
                     _claimTimer -= dt;
                     if (_claimsDirty || _claimTimer <= 0f) { _claimsDirty = false; _claimTimer = 1f; PushClaims(); }
                 }
@@ -722,6 +764,7 @@ namespace DedicatedServer.EOE1700CoopClient
             // gun: crew, state, moving, firing order, Co-op simulation, nearest enemy and how far it is off the gun's line.
             private float _crewTimer = 5f;
             private int _crewLines;
+            private float _recrewTimer = 3f;
             private static PropertyInfo _pIsMoving;
             private void DiagnoseCrews()
             {
@@ -763,6 +806,127 @@ namespace DedicatedServer.EOE1700CoopClient
                     _crewLines++;
                 }
                 if (_crewLines >= 60) Log("crew diag: log limit reached");
+            }
+
+            // v1.13.42 — 11.12 evidence: crew=NO users=0/1 on owned FieldBallista3 while simulatedHere=True → silent gun.
+            // Safe recovery (no Co-op DLL): re-assert ForcedUse + StartUsingMachine on a local artillery_ formation
+            // of the same side after the gun has been crewless for ~6 s. Cap attempts so we do not spam AI.
+            private void TryRecrewOwned()
+            {
+                if (Mission.Mode != MissionMode.Battle || _owned.Count == 0) return;
+                float now = Mission.CurrentTime;
+                INetworkAgentRegistry reg = null;
+                bool hasReg = ContainerProvider.TryResolve<INetworkAgentRegistry>(out reg) && reg != null;
+                foreach (var o in _owned.Values)
+                {
+                    var w = o.W;
+                    if (w == null || w.IsDestroyed) continue;
+                    bool sim = false;
+                    try { sim = SiegeMissionAuthorityGate.IsMachineSimulatedLocally(w.Id.Id); } catch { }
+                    if (!sim) continue;
+                    Agent pilot = w.PilotAgent;
+                    int users = 0;
+                    foreach (var sp in w.StandingPoints) if (sp != null && sp.HasUser) users++;
+                    if (pilot != null || users > 0)
+                    {
+                        o.CrewlessSince = -1f;
+                        continue;
+                    }
+                    if (o.CrewlessSince < 0f) o.CrewlessSince = now;
+                    if (now - o.CrewlessSince < 6f) continue;
+                    if (o.RecrewAttempts >= 4) continue;
+                    if (now - o.LastRecrewTry < 8f) continue;
+                    o.LastRecrewTry = now;
+                    o.RecrewAttempts++;
+                    try
+                    {
+                        ((SiegeWeapon)w).SetForcedUse(true);
+                        Formation arty = FindLocalArtilleryFormation(w.Side, hasReg ? reg : null);
+                        if (arty == null)
+                        {
+                            Log("recrew own #" + o.Seq + " attempt " + o.RecrewAttempts + ": no local artillery_ formation (side " + w.Side + ")");
+                            continue;
+                        }
+                        arty.StartUsingMachine(w, true);
+                        Log("recrew own #" + o.Seq + " attempt " + o.RecrewAttempts + ": ForcedUse+StartUsingMachine via formation (units=" + arty.CountOfUnits + ")");
+                    }
+                    catch (Exception e)
+                    {
+                        Log("recrew own #" + o.Seq + " error: " + e.Message);
+                    }
+                }
+            }
+
+            private static Formation FindLocalArtilleryFormation(BattleSideEnum side, INetworkAgentRegistry reg)
+            {
+                Mission m = Mission.Current;
+                if (m == null) return null;
+                Formation best = null;
+                int bestLocal = 0;
+                foreach (Team t in m.Teams)
+                {
+                    if (t == null || t.Side != side) continue;
+                    foreach (Formation f in t.FormationsIncludingEmpty)
+                    {
+                        if (f == null || f.CountOfUnits == 0) continue;
+                        int arty = f.GetCountOfUnitsWithCondition(a =>
+                            a != null && a.Character != null && a.Character.StringId.StartsWith("artillery_"));
+                        if (arty == 0) continue;
+                        int local = reg == null ? arty : f.GetCountOfUnitsWithCondition(a =>
+                            a != null && a.Character != null && a.Character.StringId.StartsWith("artillery_") && reg.IsLocallyControlled(a));
+                        if (local == 0) continue;
+                        if (local > bestLocal) { bestLocal = local; best = f; }
+                    }
+                }
+                return best;
+            }
+
+            // ----- v1.13.58 (Coodsz 7): version / settings check between the players -----
+            private float _helloTimer;
+            private int _helloSent, _helloErr;
+            private bool _helloNoneLogged;
+            private readonly HashSet<string> _helloSeen = new HashSet<string>();
+
+            private void TickModHello(float dt)
+            {
+                if (_network == null || _session == null) return;
+                _helloTimer -= dt;
+                if (_helloTimer <= 0f && _helloSent < 8)          // first ~2 min of the battle, so late joiners also get it
+                {
+                    _helloTimer = 15f;
+                    _helloSent++;
+                    _network.SendAll(new EoeModHello
+                    {
+                        InstanceId = _session.InstanceId, Owner = _session.OwnControllerId,
+                        Version = SubModule.ModVersion, SettingsHash = SubModule.SettingsHash, Drag = SubModule.CannonBallDrag
+                    });
+                    if (_helloSent == 1) Log("mod hello sent: " + SubModule.ModVersion + " settings " + SubModule.SettingsHash);
+                }
+                int n = 0;
+                while (n++ < 16 && _receiver.Hellos.TryDequeue(out EoeModHello h))
+                {
+                    if (h.InstanceId != _session.InstanceId || h.Owner == _session.OwnControllerId) continue;
+                    if (!_helloSeen.Add(h.Owner)) continue;
+                    bool sameVer = string.Equals(h.Version, SubModule.ModVersion, StringComparison.Ordinal);
+                    bool sameSet = string.Equals(h.SettingsHash, SubModule.SettingsHash, StringComparison.Ordinal);
+                    Log("mod check with " + h.Owner + ": their " + h.Version + " settings " + h.SettingsHash + " | ours " + SubModule.ModVersion +
+                        " settings " + SubModule.SettingsHash + " -> " + (sameVer && sameSet ? "SAME" : "DIFFERENT" + (sameVer ? "" : " VERSION") + (sameSet ? "" : " SETTINGS")));
+                    if (!sameVer)
+                        ScreenWarn("EOE1700 Co-op: diger oyuncunun mod surumu farkli (" + h.Version + ", sende " + SubModule.ModVersion + "). Toplar/havanlar iki ekranda farkli calisabilir. Ikiniz de ayni Kurulum.exe ile kurun.");
+                    else if (!sameSet)
+                        ScreenWarn("EOE1700 Co-op: diger oyuncunun ayarlar.txt dosyasi farkli. Top/havan atislari iki ekranda farkli yere dusebilir.");
+                }
+                if (!_helloNoneLogged && _helloSeen.Count == 0 && Mission.CurrentTime > 60f)
+                {
+                    _helloNoneLogged = true;
+                    Log("mod check: no hello from another player in 60 s (alone in this battle, or the other PC runs an older version)");
+                }
+            }
+
+            private static void ScreenWarn(string text)
+            {
+                Log("WARNING " + text);
+                try { InformationManager.DisplayMessage(new InformationMessage(text, Color.FromUint(0xFFFFB000))); } catch { }
             }
 
             private void DrainDiscard()
@@ -857,6 +1021,7 @@ namespace DedicatedServer.EOE1700CoopClient
                     Direction = new[] { direction.x, direction.y, direction.z },
                     Orientation = new[] { r.s.x, r.s.y, r.s.z, r.f.x, r.f.y, r.f.z, r.u.x, r.u.y, r.u.z },
                     BaseSpeed = baseSpeed, Speed = speed,
+                    Drag = SubModule.CannonBallDrag,
                     // v1.13.28: a canister shot has no round ball on the owner's PC; the other PC shows the canister balls only
                     MissileItemId = (canister ? CanisterTag : "") + item?.StringId
                 });
@@ -983,7 +1148,7 @@ namespace DedicatedServer.EOE1700CoopClient
                 if (shooter == null) { SpawnLog("no shooter agent found"); return; }
                 ItemObject item = MBObjectManager.Instance.GetObject<ItemObject>(f.MissileItemId);
                 if (item == null) { SpawnLog("ammo item " + f.MissileItemId + " not found"); return; }
-                SubModule.BeginCannonSpawn();   // v1.13.34: same low drag as the owner's ball
+                SubModule.BeginCannonSpawn(f.Drag);   // v1.13.34: same low drag as the owner's ball; v1.13.58: the owner's own value
                 try { Mission.AddCustomMissile(shooter, new MissionWeapon(item, null, null, 1), pos, dir, rot, f.BaseSpeed, f.Speed, false, w, -1); }
                 finally { SubModule.EndCannonSpawn(); }
                 SpawnLog("cannonball spawned (" + f.MissileItemId + ", shooter " + (standIn ? "stand-in" : "crew") + ", speed " + f.Speed.ToString("F0") + ")");

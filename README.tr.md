@@ -6,12 +6,19 @@ Birlikte test edildi: **Bannerlord v1.5.7**, **Co-op 0.1.8**, **Europe1700 v1.5.
 
 | Parça | Sürüm | Nerede |
 | --- | --- | --- |
-| İstemci modülü `DedicatedServer.EOE1700CoopClient` | **v1.13.40** | her oyuncunun oyunu |
+| İstemci modülü `DedicatedServer.EOE1700CoopClient` | **v1.13.60** | her oyuncunun oyunu |
 | Sunucu modülü `DedicatedServer.EOE1700Compat` | **v0.6.0** | sadece dedicated sunucu kiti |
 | Resolver shim `EOE1700ServerShim.dll` | v0.6.0 | sunucudaki Europe1700 kopyasının içinde |
 | Co-op veri düzeltmesi `coop_minor_factions.xml` | — | oyuncular **ve** sunucu |
 
 > English: [README.md](README.md)
+
+## En kolay yol: kurulum programı (EOE1700_Coop_Kurulum.exe)
+Tüm gereklilikleri ve adımları tek tek anlatan rehber (Türkçe + İngilizce): **[docs/KURULUM_INSTALL.md](docs/KURULUM_INSTALL.md)**.
+
+İstemci v1.13.60 ile gelenler: havan mermisi artık namludan çıkıyor (eğimli kale haritalarında namluda patlama bitti), havanların kendi atış kontrolü ve isabet düzeltmesi, RTS kamera (F10, Co-op’u bozan kısımları kapalı), savaşta mod sürümü / ayar kontrolü.
+
+Kurulum programı değiştirilmiş EoE dosyaları içerdiği için EoE ekibinden izin gelene kadar sadece özel olarak paylaşılır. Aşağıdaki elle kurulum adımları bu depodan EoE dosyası gerektirmez.
 
 ## İki oynama yolu
 

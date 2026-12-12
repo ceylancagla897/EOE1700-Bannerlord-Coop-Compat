@@ -12,7 +12,7 @@
     <GameBin>$(GameDir)\bin\Win64_Shipping_Client</GameBin>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="src\SubModule.cs;src\CanisterFx.cs" />
+    <Compile Include="src\SubModule.cs;src\CanisterFx.cs;src\HavanFireControl.cs;src\RtsCameraCoop.cs;src\CoopSafety.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="NETStandard.Library" Version="2.0.3" />

@@ -26,7 +26,7 @@ using TaleWorlds.MountAndBlade;
 
 namespace DedicatedServer.EOE1700CoopClient
 {
-    public class SubModule : MBSubModuleBase
+    public partial class SubModule : MBSubModuleBase
     {
         private const string Tag = "[EOE1700CoopClient] ";
         private static bool _patchTried;
@@ -69,7 +69,7 @@ namespace DedicatedServer.EOE1700CoopClient
         protected override void OnSubModuleLoad()
         {
             base.OnSubModuleLoad();
-            Log("loaded (v1.13.41)");
+            Log("loaded (v1.13.60)");
             ReadSettings();
             try { ApplyMusicPatch(); }
             catch (Exception e) { Log("battle music patch error: " + e.Message); }
@@ -78,6 +78,12 @@ namespace DedicatedServer.EOE1700CoopClient
             try { ApplyBootLogPatch(); } catch (Exception e) { Log("boot log patch error: " + e.Message); }
             try { ApplyClanResourcePatch(); }
             catch (Exception e) { Log("clan resource patch error: " + e.Message); }
+        }
+
+        protected override void OnBeforeInitialModuleScreenSetAsRoot()
+        {
+            base.OnBeforeInitialModuleScreenSetAsRoot();
+            try { ApplyRtsCameraCoopPatches(); } catch (Exception e) { Log("rts camera guard error: " + e.Message); }
         }
 
         protected override void OnGameStart(Game game, IGameStarter gameStarterObject)
@@ -321,6 +327,8 @@ namespace DedicatedServer.EOE1700CoopClient
         public override void OnBeforeMissionBehaviorInitialize(Mission mission)
         {
             base.OnBeforeMissionBehaviorInitialize(mission);
+            try { ApplyRtsCameraCoopPatches(); RtsForceSafeConfig(); } catch (Exception e) { Log("rts camera guard error: " + e.Message); }
+            try { ClearPerMissionState(); } catch (Exception e) { Log("mission state clear error: " + e.Message); }
             if (!_patchTried)
             {
                 _patchTried = true;
@@ -331,6 +339,8 @@ namespace DedicatedServer.EOE1700CoopClient
                 catch (Exception e) { Log("ERROR while patching cannon accuracy: " + e); }
                 try { ApplyAimPatch(); }
                 catch (Exception e) { Log("ERROR while patching cannon low aim: " + e.Message); }
+                try { ApplyMortarAnglePatch(); }
+                catch (Exception e) { Log("ERROR while patching siege mortar HIGH aim: " + e.Message); }
                 try { HookBallDrag(); } catch (Exception e) { Log("ball drag hook error: " + e.Message); }
                 try { ApplyPerLordPatch(); }
                 catch (Exception e) { Log("ERROR while patching cannons per lord: " + e.Message); }
@@ -348,6 +358,8 @@ namespace DedicatedServer.EOE1700CoopClient
             _targetLogCount = 0;
             try { mission.AddMissionBehavior(new CannonTuneLogic()); }
             catch (Exception e) { Log("cannon tune behavior error: " + e.Message); }
+            try { if (_havanFC && _mortarSiege) mission.AddMissionBehavior(new HavanFireLogic()); }
+            catch (Exception e) { Log("havan tracking behavior error: " + e.Message); }
             try { ApplyReloadPatch(); } catch (Exception e) { Log("Ottoman reload patch error: " + e.Message); }
             try { mission.AddMissionBehavior(new SceneForestProbe()); } catch (Exception e) { Log("scene forest probe error: " + e.Message); }
             try { mission.AddMissionBehavior(new CanisterFxLogic()); }
@@ -781,13 +793,15 @@ namespace DedicatedServer.EOE1700CoopClient
                         if (centre == null) continue;
                         // v1.13.12: only groups the gun can actually reach (ballistic release angle within the prefab's
                         // elevation limit, TopReleaseAngleRestriction = 0.7 rad for ballista3_a)
+                        // v1.13.48: Ballista AI keeps weapon GetTargetReleaseAngle (Havan HIGH is Trebuchet-only patch).
+                        // Walls: ArcBlocked still skipped while MortarActiveNow (siege).
                         float ra = w.GetTargetReleaseAngle(centre.Position);
                         if (float.IsNaN(ra) || ra > w.TopReleaseAngleRestriction || ra < w.BottomReleaseAngleRestriction) { unreachable++; continue; }
                         if (OutsideTraverse(w, centre.Position, out _)) { outsideTraverse++; continue; }
                         int friends = m.GetNearbyAllyAgentsCount(centre.Position.AsVec2, 10f, team);
                         int enemiesNear = 0; foreach (Agent a in inRange) if (a.Position.AsVec2.DistanceSquared(centre.Position.AsVec2) < 100f) enemiesNear++;
                         if (friends > 0 && friends * 3 > enemiesNear) { friendBlocked++; continue; }   // too many of our own men there
-                        if (_arcCheck && ArcBlocked(w, muzzle, centre.Position, (int)f.FormationIndex * 7 + (int)t.Side))
+                        if (_arcCheck && !MortarActiveNow() && ArcBlocked(w, muzzle, centre.Position, (int)f.FormationIndex * 7 + (int)t.Side))
                         { arcBlocked++; if (_arcBlockedLogs++ < 20) Log("cannon target: group " + f.FormationIndex + " (" + inRange.Count + " men) skipped, trees/hill in the line of fire"); continue; }
                         float dist = centre.Position.AsVec2.Distance(mz);
                         float score = bestDensity * (1.5f - 0.75f * Math.Min(1f, dist / Math.Max(1f, range)));
@@ -816,7 +830,7 @@ namespace DedicatedServer.EOE1700CoopClient
                     foreach (var kv in list)
                     {
                         if (checkedN++ >= 12) break;
-                        if (_arcCheck && kv.Value > 60f && ArcBlocked(w, muzzle, kv.Key.Position, 100000 + kv.Key.Index)) { blockedN++; continue; }
+                        if (_arcCheck && !MortarActiveNow() && kv.Value > 60f && ArcBlocked(w, muzzle, kv.Key.Position, 100000 + kv.Key.Index)) { blockedN++; continue; }
                         near = kv.Key; nd = kv.Value; break;
                     }
                     if (near == null && blockedN > 0) arcBlocked += blockedN;
@@ -845,6 +859,23 @@ namespace DedicatedServer.EOE1700CoopClient
         // every field cannon (Ballista69) once it exists. Settings: top_mermi_hizi (m/s), top_yatay_aci (total degrees).
         private static float _cannonSpeed = 110f, _cannonArcDeg = 180f, _depressionDeg = 20f;
         private static FieldInfo _fRelCenter, _fRelAngle;
+        // v1.13.43 â€” siege mortar mode (11.12 calc): field-gun 95â€“136 m/s high-arc solution is ~87Â° (outside ballista3 40Â°).
+        // Real over-wall fire needs slow muzzle + steep elev. Same ammo/FX; aim uses HIGH ballistic solution.
+        private static bool _mortarSiege = true;
+        // v1.13.51: vacuum HIGH @48 + boulder drag kâ‰ˆ0.003 lands 30â€“60 m SHORT (rgl_20624). Aim with drag HIGH
+        // land-match (no field-gun 1.24Ã—). Speed 55 keeps 80â€“150 m inside steep ~62â€“77Â°; bottom 52 rejects LOW skim.
+        private static float _mortarSpeed = 55f, _mortarTopDeg = 82f, _mortarBottomDeg = 52f;
+        private const float MortarBoulderDrag = 0.003f;
+        private static int _mortarLogs, _mortarAimLogs, _havanImpactLogs;
+        private static readonly Dictionary<int, Vec3> _havanShotStart = new Dictionary<int, Vec3>();
+        private static readonly Dictionary<int, Vec3> _havanShotAim = new Dictionary<int, Vec3>();
+        private static Vec3 _havanPendingAim;
+        private static bool _havanPendingAimSet, _pendingHavanFire;
+        private static bool MortarActiveNow()
+        {
+            Mission m = Mission.Current;
+            return _mortarSiege && m != null && m.IsSiegeBattle;
+        }
 
         internal sealed class CannonTuneLogic : MissionLogic
         {
@@ -926,34 +957,152 @@ namespace DedicatedServer.EOE1700CoopClient
                 try
                 {
                     if (_b69 == null) _b69 = FindType("BattleArtilleryReworked.Ballista69", "BattleArtilleryReworked");
-                    if (_b69 == null) return;
                     var list = Mission.MissionObjects;
+                    if (_b69 != null)
                     for (int i = 0; i < list.Count; i++)
                     {
                         var b = list[i] as Ballista;
                         if (b == null || !_b69.IsInstanceOfType(b) || _done.Contains(b)) continue;
                         float oldSpeed = b.BallistaShootingSpeed, oldArc = b.HorizontalDirectionRestriction;
-                        if (_cannonSpeed > 0f) b.BallistaShootingSpeed = _cannonSpeed;
-                        if (_cannonArcDeg > 0f) b.HorizontalDirectionRestriction = MBMath.ToRadians(_cannonArcDeg);
-                        // v1.13.24: barrel depression. A gun on a hill could not point down at enemies coming up close
-                        // (07.12 02:14 log: groups "out of reach"). Only widened, never narrowed (top_asagi_aci degrees).
                         float oldBottom = b.BottomReleaseAngleRestriction, oldTop = b.TopReleaseAngleRestriction;
+                        // v1.13.48: steep Havan window is Trebuchet-only (see TuneSiegeHavanTrebuchets).
+                        // Ballista69 keeps field ballistics in siege too (CannonSync / 6-pounder), not 48 m/s 55..82.
+                        if (_cannonSpeed > 0f) b.BallistaShootingSpeed = _cannonSpeed;
+                        EnsureRelFields();
                         if (_depressionDeg > 0f && b.BottomReleaseAngleRestriction > -MBMath.ToRadians(_depressionDeg))
                         {
+                            // v1.13.24: barrel depression on hills.
                             b.BottomReleaseAngleRestriction = -MBMath.ToRadians(_depressionDeg);
-                            if (_fRelCenter == null) { _fRelCenter = typeof(RangedSiegeWeapon).GetField("ReleaseAngleRestrictionCenter", BindingFlags.Instance | BindingFlags.NonPublic); _fRelAngle = typeof(RangedSiegeWeapon).GetField("ReleaseAngleRestrictionAngle", BindingFlags.Instance | BindingFlags.NonPublic); }
                             _fRelCenter?.SetValue(b, (b.TopReleaseAngleRestriction + b.BottomReleaseAngleRestriction) * 0.5f);
                             _fRelAngle?.SetValue(b, b.TopReleaseAngleRestriction - b.BottomReleaseAngleRestriction);
                         }
+                        if (_cannonArcDeg > 0f) b.HorizontalDirectionRestriction = MBMath.ToRadians(_cannonArcDeg);
                         _done.Add(b);
                         if (_logged++ < 10)
                             Log("cannon tuned: speed " + oldSpeed.ToString("F0") + " -> " + b.BallistaShootingSpeed.ToString("F0") + " m/s, traverse " +
                                 MBMath.ToDegrees(oldArc).ToString("F0") + " -> " + MBMath.ToDegrees(b.HorizontalDirectionRestriction).ToString("F0") + " deg, elevation up " +
-                                MBMath.ToDegrees(oldTop).ToString("F0") + " deg, down " + MBMath.ToDegrees(oldBottom).ToString("F0") + " -> " + MBMath.ToDegrees(b.BottomReleaseAngleRestriction).ToString("F0") + " deg");
+                                MBMath.ToDegrees(oldTop).ToString("F0") + " -> " + MBMath.ToDegrees(b.TopReleaseAngleRestriction).ToString("F0") +
+                                " deg, down " + MBMath.ToDegrees(oldBottom).ToString("F0") + " -> " + MBMath.ToDegrees(b.BottomReleaseAngleRestriction).ToString("F0") + " deg");
                     }
+                    // Camp Havan = trebuchet / fire_trebuchet only (steep lob). Mangonel: mild elev, no Havan speed.
+                    TuneSiegeHavanTrebuchets();
                 }
                 catch (Exception e) { if (_logged++ < 12) Log("cannon tune error: " + e.Message); }
             }
+
+            private readonly HashSet<RangedSiegeWeapon> _havanDone = new HashSet<RangedSiegeWeapon>();
+            private static FieldInfo _fTrebSpeed;
+            private static FieldInfo _fTimeGap;
+            private void TuneSiegeHavanTrebuchets()
+            {
+                if (!MortarActiveNow()) return;
+                EnsureRelFields();
+                var list = Mission.MissionObjects;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var w = list[i] as RangedSiegeWeapon;
+                    if (w == null || _havanDone.Contains(w)) continue;
+                    string tn = w.GetType().Name ?? "";
+                    bool treb = tn.IndexOf("Trebuchet", StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool mang = tn.IndexOf("Mangonel", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (!treb && !mang) continue;
+                    float oldBottom = w.BottomReleaseAngleRestriction, oldTop = w.TopReleaseAngleRestriction;
+                    // v1.13.48: steep 55..82 / 48 m/s = Havan (Trebuchet) only. Mangonel keeps a mild lob window.
+                    float topDeg = treb ? _mortarTopDeg : 40f;
+                    float botDeg = treb ? _mortarBottomDeg : 12f;
+                    float top = MBMath.ToRadians(topDeg);
+                    float bot = MBMath.ToRadians(botDeg);
+                    if (top < bot + 0.05f) top = bot + 0.35f;
+                    w.TopReleaseAngleRestriction = top;
+                    w.BottomReleaseAngleRestriction = bot;
+                    _fRelCenter?.SetValue(w, (top + bot) * 0.5f);
+                    _fRelAngle?.SetValue(w, top - bot);
+                    // Trebuchet.ProjectileSpeed is a public field (ShootingSpeed get-only).
+                    if (treb && _mortarSpeed > 0f)
+                    {
+                        if (_fTrebSpeed == null || _fTrebSpeed.DeclaringType != w.GetType())
+                            _fTrebSpeed = w.GetType().GetField("ProjectileSpeed", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                        _fTrebSpeed?.SetValue(w, _mortarSpeed);
+                    }
+                    // v1.13.49: Trebuchet.OnInit hardcodes TimeGap=1.6 (XML 0 ignored). Keep a short wait so
+                    // UpdateProjectilePosition muzzle-snap runs before ShootProjectile.
+                    if (treb)
+                    {
+                        if (_fTimeGap == null)
+                            _fTimeGap = typeof(RangedSiegeWeapon).GetField("TimeGapBetweenShootActionAndProjectileLeaving", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+                        _fTimeGap?.SetValue(w, 0.05f);
+                    }
+                    _havanDone.Add(w);
+                    if (_mortarLogs++ < 16)
+                        Log("havan lob tuned: " + tn + " elev " + MBMath.ToDegrees(oldBottom).ToString("F0") + ".." + MBMath.ToDegrees(oldTop).ToString("F0") +
+                            " -> " + MBMath.ToDegrees(bot).ToString("F0") + ".." + MBMath.ToDegrees(top).ToString("F0") + " deg" +
+                            (treb ? (", speed=" + _mortarSpeed.ToString("F0")) : " (mangonel mild)"));
+                }
+            }
+
+            private static void EnsureRelFields()
+            {
+                if (_fRelCenter != null) return;
+                _fRelCenter = typeof(RangedSiegeWeapon).GetField("ReleaseAngleRestrictionCenter", BindingFlags.Instance | BindingFlags.NonPublic);
+                _fRelAngle = typeof(RangedSiegeWeapon).GetField("ReleaseAngleRestrictionAngle", BindingFlags.Instance | BindingFlags.NonPublic);
+            }
+        }
+
+        // High-arc release angle (rad) for siege mortar; NaN if unreachable at mortar/current speed.
+        // v1.13.51: match land range with boulder drag (raw speed, no top_nisan_hiz_carpan). Prefer steep root.
+        private static float MortarReleaseAngle(Vec3 start, Vec3 target, RangedSiegeWeapon w)
+        {
+            float speed = _mortarSpeed > 0f ? _mortarSpeed : 55f;
+            try
+            {
+                if (_pShootingSpeed != null && w != null)
+                {
+                    float ws = (float)_pShootingSpeed.GetValue(w, null);
+                    if (ws > 10f) speed = ws;
+                }
+            }
+            catch { }
+            float dx = (target.AsVec2 - start.AsVec2).Length, dy = target.z - start.z;
+            float th = MortarDragHighAngle(dx, dy, speed);
+            if (_mortarAimLogs++ < 24 && !float.IsNaN(th))
+                Log("havan aim: dist=" + dx.ToString("F0") + " m dZ=" + dy.ToString("F1") + " elev=" + MBMath.ToDegrees(th).ToString("F1") +
+                    " deg v=" + speed.ToString("F0") + " (drag HIGH)");
+            return th;
+        }
+
+        // Steep angle whose drag arc passes through (dx, dy). Searches mortar elev window only (blocks LOW skim).
+        private static float MortarDragHighAngle(float dx, float dy, float v)
+        {
+            if (dx < 1f || v <= 1f) return float.NaN;
+            float thHi = MBMath.ToRadians(_mortarTopDeg);
+            float thLo = MBMath.ToRadians(_mortarBottomDeg);
+            if (thHi < thLo + 0.05f) thHi = thLo + 0.35f;
+            float k = MortarBoulderDrag;
+            float best = float.NaN, bestErr = float.MaxValue;
+            float prevTh = thHi, prevH = SimHeightAt(prevTh, v, k, dx);
+            for (float th = thHi - 0.015f; th >= thLo; th -= 0.015f)
+            {
+                float h = SimHeightAt(th, v, k, dx);
+                if (!float.IsNaN(prevH) && !float.IsNaN(h) && prevH >= dy && h < dy)
+                {
+                    float lo = th, hi = prevTh;
+                    for (int it = 0; it < 14; it++)
+                    {
+                        float mid = (lo + hi) * 0.5f;
+                        float hm = SimHeightAt(mid, v, k, dx);
+                        if (!float.IsNaN(hm) && hm >= dy) hi = mid; else lo = mid;
+                    }
+                    return hi;
+                }
+                if (!float.IsNaN(h))
+                {
+                    float err = Math.Abs(h - dy);
+                    if (err < bestErr) { bestErr = err; best = th; }
+                }
+                prevTh = th; prevH = h;
+            }
+            // Fallback: closest height in window if no exact cross (uneven walls).
+            return bestErr < 8f ? best : float.NaN;
         }
 
         // ---------- grenade explosion effect (v1.5.0) ----------
@@ -1044,19 +1193,20 @@ namespace DedicatedServer.EOE1700CoopClient
             catch (Exception e) { if (!_grenadeErrorReported) { _grenadeErrorReported = true; Log("grenade area error: " + e.Message); } }
         }
 
-        private static void MissileHitPrefix(Mission __instance, ref AttackCollisionData collisionData, Vec3 missilePosition, Vec3 movementVelocity, Agent victim)
+        private static void MissileHitPrefix(Mission __instance, ref AttackCollisionData collisionData, Vec3 missilePosition, Vec3 movementVelocity, Agent victim, TaleWorlds.Engine.GameEntity hitEntity)
         {
-            try { Explode(__instance, collisionData.AffectorWeaponSlotOrMissileIndex, missilePosition, "hit", movementVelocity, victim); }
+            try { Explode(__instance, collisionData.AffectorWeaponSlotOrMissileIndex, missilePosition, "hit", movementVelocity, victim, hitEntity); }
             catch (Exception e) { if (!_grenadeErrorReported) { _grenadeErrorReported = true; Log("grenade explosion error: " + e.Message); } }
         }
 
-        private static void Explode(Mission __instance, int idx, Vec3 missilePosition, string path, Vec3 velocity, Agent direct)
+        private static void Explode(Mission __instance, int idx, Vec3 missilePosition, string path, Vec3 velocity, Agent direct, TaleWorlds.Engine.GameEntity hitEntity = null)
         {
             {
                 var dict = (System.Collections.IDictionary)_fMissiles.GetValue(__instance);
                 if (dict == null || !dict.Contains(idx)) return;
                 var missile = dict[idx] as Mission.Missile;
                 if (missile == null || missile.Weapon.Item == null) return;
+                if (HavanOnMissileHit(__instance, idx, missile, missilePosition, direct, path, hitEntity)) return;   // v1.13.56 havan shell ("pot")
                 string itemId = missile.Weapon.Item.StringId;
                 bool isGrenade = itemId == "bs_throwing_bomb";
                 bool isCannon = !isGrenade && IsCannonAmmo(itemId);
@@ -1075,10 +1225,48 @@ namespace DedicatedServer.EOE1700CoopClient
                 _explodedMissiles[idx] = missile;
                 if (isCannon)
                 {
+                    bool havanOwned = _havanShotStart.TryGetValue(idx, out Vec3 hStart);
+                    bool siegeBoulder = MortarActiveNow() && itemId.IndexOf("boulder", StringComparison.OrdinalIgnoreCase) >= 0;
+                    // v1.13.53: Co-op replica boulder â€” native/Co-op damage+FX only. No RoundShot lane, no our impact sound.
+                    if (siegeBoulder && !havanOwned)
+                    {
+                        _havanShotAim.Remove(idx);
+                        return;
+                    }
+                    if (havanOwned)
+                    {
+                        _havanShotStart.Remove(idx);
+                        float nearEnemy = float.MaxValue;
+                        Team st = missile.ShooterAgent?.Team;
+                        if (st != null)
+                        {
+                            var near = new MBList<Agent>();
+                            __instance.GetNearbyAgents(missilePosition.AsVec2, 25f, near);
+                            foreach (Agent a in near)
+                            {
+                                if (a == null || !a.IsActive() || !a.IsHuman || a.Team == null || !a.Team.IsEnemyOf(st)) continue;
+                                float d = a.Position.Distance(missilePosition);
+                                if (d < nearEnemy) nearEnemy = d;
+                            }
+                        }
+                        string err = "";
+                        if (_havanShotAim.TryGetValue(idx, out Vec3 hAim))
+                        {
+                            Vec2 shotDir = hAim.AsVec2 - hStart.AsVec2; float aimDist = shotDir.Normalize();
+                            Vec2 e = missilePosition.AsVec2 - hAim.AsVec2;
+                            err = " | aim " + aimDist.ToString("F0") + " m, landed " + Vec2.DotProduct(e, shotDir).ToString("+0.0;-0.0") + " m long/short, " +
+                                  (e.x * shotDir.y - e.y * shotDir.x).ToString("+0.0;-0.0") + " m sideways";
+                            _havanShotAim.Remove(idx);
+                        }
+                        if (_havanImpactLogs++ < 40)
+                            Log("havan impact: nearestEnemy=" + (nearEnemy < float.MaxValue ? nearEnemy.ToString("F1") + " m" : "none<25m") +
+                                " pos=(" + missilePosition.x.ToString("F0") + "," + missilePosition.y.ToString("F0") + "," + missilePosition.z.ToString("F0") + ")" +
+                                (direct != null ? " directHit" : "") + err);
+                    }
                     CannonWhistleLogic.StopFor(missile);
                     try { RoundShot(__instance, missile, idx, missilePosition, velocity, direct); }
                     catch (Exception e) { if (_rsLogs++ < 5) Log("round shot damage error: " + e.Message); }
-                    if (_cannonImpactSound)
+                    if (_cannonImpactSound && !siegeBoulder)
                     {
                         int cid = SoundId("eoe_top_carpma");
                         if (cid >= 0) { GrenadeSoundLogic.PlayAt(__instance, cid, missilePosition, 25f, 400f, "cannon impact"); NearBoost(cid, missilePosition, 40f, "cannon impact"); }
@@ -1119,12 +1307,34 @@ namespace DedicatedServer.EOE1700CoopClient
         // so the damage is never applied twice. The cannons aim low (top_nisan_yer) so a ball that is a little short
         // grazes into the line instead of flying over heads.
         public static Func<MissionObject, bool> IsMirrorCannon;
+        /// <summary>CannonSync sets this to SiegeMissionAuthorityGate.IsMachineSimulatedLocally. Null = solo / sync off.</summary>
+        public static Func<MissionObject, bool> IsSiegeSimulatedHere;
+
+        private static bool HavanAuthorityHere(RangedSiegeWeapon w)
+        {
+            if (w == null) return false;
+            if (IsSiegeSimulatedHere == null) return true;
+            try { return IsSiegeSimulatedHere(w); }
+            catch { return true; }
+        }
         [ThreadStatic] private static MissionObject _pendingShot;
         private static Mission _firedMission;
         private static readonly Dictionary<int, MissionObject> _firedBalls = new Dictionary<int, MissionObject>();
 
         private static void FiredMissilePostfix(Mission __instance, Mission.Missile __result, Agent shooterAgent, Vec3 position, Vec3 direction, float speed)
         {
+            if (_pendingHavanFire && __result != null)
+            {
+                _pendingHavanFire = false;
+                _havanShotStart[__result.Index] = position;
+                if (_havanPendingAimSet) _havanShotAim[__result.Index] = _havanPendingAim;
+                _havanPendingAimSet = false;
+                try { HavanOnFired(__instance, __result, shooterAgent, position, direction, speed); }
+                catch (Exception e) { if (_hfErrLogs++ < 10) Log("havan fire log error: " + e.Message); }
+                if (_havanImpactLogs < 30)
+                    Log("havan shot: missile=" + __result.Index + " muzzle=(" + position.x.ToString("F0") + "," + position.y.ToString("F0") + "," + position.z.ToString("F0") + ")" +
+                        (_havanShotAim.ContainsKey(__result.Index) ? " aimDist=" + position.AsVec2.Distance(_havanShotAim[__result.Index].AsVec2).ToString("F0") + " m" : ""));
+            }
             MissionObject w = _pendingShot;
             if (w == null) return;
             _pendingShot = null;
@@ -1315,8 +1525,10 @@ namespace DedicatedServer.EOE1700CoopClient
             {
                 Vec2 shotDir = ap.AsVec2 - sp.AsVec2; float aimDist = shotDir.Normalize();
                 Vec2 e = pos.AsVec2 - ap.AsVec2;
+                float fromGun = (pos.AsVec2 - sp.AsVec2).Length;
                 err = " | aim " + aimDist.ToString("F0") + " m away, ball landed " + Vec2.DotProduct(e, shotDir).ToString("+0.0;-0.0") + " m long/short, " +
-                      (e.x * shotDir.y - e.y * shotDir.x).ToString("+0.0;-0.0") + " m sideways";
+                      (e.x * shotDir.y - e.y * shotDir.x).ToString("+0.0;-0.0") + " m sideways, " + fromGun.ToString("F0") + " m from the gun" +
+                      (fromGun < 15f && aimDist > 40f ? " [MUZZLE GROUND HIT - not a range error]" : "");
                 _ballAim.Remove(idx); _ballStart.Remove(idx);
             }
             string dv = "";
@@ -1385,6 +1597,212 @@ namespace DedicatedServer.EOE1700CoopClient
                 _aimShort.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " m short of the target");
         }
 
+        private static bool _mortarAnglePatched;
+        private static FieldInfo _fMissileStartEnt;
+        private static PropertyInfo _pProjectileObj;
+        // v1.13.46/47: independent of top_nisan_yer. Havan native aim is LOW; steep elev window alone silences them.
+        // v1.13.47: decompiled Trebuchet â€” ShootingDirection = RotationObject * (0,-1) pitched by release angle;
+        // spawn = ProjectileEntity (sling bone). Aim sim = projectile_leaving_position under "clean".
+        // EoE leaving was (0,0,0.5); native uses large -Y. Snap projectile to leaving in siege so ball leaves muzzle.
+        private static void ApplyMortarAnglePatch()
+        {
+            if (_mortarAnglePatched) return;
+            const BindingFlags I = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            if (_pStart == null) _pStart = typeof(RangedSiegeWeapon).GetProperty("MissileStartingGlobalPositionForSimulation", I);
+            MethodInfo gtra = typeof(RangedSiegeWeapon).GetMethod("GetTargetReleaseAngle", I, null, new[] { typeof(Vec3) }, null);
+            if (gtra == null) { Log("siege mortar: GetTargetReleaseAngle not found, Havan may stay on native low aim"); return; }
+            var harm = new HarmonyProxy("DedicatedServer.EOE1700CoopClient.mortarangle");
+            harm.Patch(gtra, prefix: typeof(SubModule).GetMethod(nameof(GetTargetReleaseAngleMortarPrefix), BindingFlags.NonPublic | BindingFlags.Static));
+            _fMissileStartEnt = typeof(RangedSiegeWeapon).GetField("MissileStartingPositionEntityForSimulation", BindingFlags.Instance | BindingFlags.NonPublic);
+            _pProjectileObj = typeof(RangedSiegeWeapon).GetProperty("Projectile", I);
+            MethodInfo upd = typeof(Trebuchet).GetMethod("UpdateProjectilePosition", I | BindingFlags.DeclaredOnly);
+            if (upd != null)
+            {
+                if (_fMissileStartEnt != null && _pProjectileObj != null)
+                {
+                    harm.Patch(upd, prefix: typeof(SubModule).GetMethod(nameof(TrebuchetUpdateProjectileMortarPrefix), BindingFlags.NonPublic | BindingFlags.Static));
+                    Log("siege mortar: Trebuchet projectile snapped to projectile_leaving_position (muzzle)");
+                }
+                else Log("siege mortar: muzzle snap members missing (leave=" + (_fMissileStartEnt != null) + " proj=" + (_pProjectileObj != null) + ")");
+            }
+            else Log("siege mortar: Trebuchet.UpdateProjectilePosition not found");
+            // v1.13.49: snap again immediately before AddCustomMissile (Waitingâ†’Shooting can skip parallel tick).
+            MethodInfo shoot = typeof(RangedSiegeWeapon).GetMethod("ShootProjectile", I | BindingFlags.DeclaredOnly)
+                ?? typeof(RangedSiegeWeapon).GetMethod("ShootProjectile", I);
+            if (shoot != null && _fMissileStartEnt != null && _pProjectileObj != null)
+            {
+                harm.Patch(shoot, prefix: typeof(SubModule).GetMethod(nameof(ShootProjectileMortarMuzzlePrefix), BindingFlags.NonPublic | BindingFlags.Static),
+                    postfix: typeof(SubModule).GetMethod(nameof(HavanShootProjectilePostfix), BindingFlags.NonPublic | BindingFlags.Static));
+                Log("siege mortar: ShootProjectile muzzle snap armed");
+                MethodInfo addMis = typeof(Mission).GetMethod("AddCustomMissile", BindingFlags.Instance | BindingFlags.Public);
+                if (addMis != null)
+                {
+                    harm.Patch(addMis, prefix: typeof(SubModule).GetMethod(nameof(HavanAddMissileStartPrefix), BindingFlags.NonPublic | BindingFlags.Static));
+                    Log("siege mortar: havan shell start = muzzle (AddCustomMissile prefix) armed");
+                }
+                else Log("siege mortar: AddCustomMissile not found, havan start fix OFF");
+            }
+            else Log("siege mortar: ShootProjectile not found for muzzle snap");
+            try { ApplyHavanClusterTargetPatch(); }
+            catch (Exception e) { Log("siege mortar: cluster target patch error: " + e.Message); }
+            try { ApplyHavanFireControlPatch(); }
+            catch (Exception e) { Log("havan fire control patch error: " + e.Message); }
+            try
+            {
+                // v1.13.54: native CanShootAtAgent uses FLAT ray â€” wall defenders fail, open-ground men win.
+                // Lob uses CanShootAtPoint (ballistic apex). Trebuchet-only in siege.
+                MethodInfo canAg = typeof(RangedSiegeWeapon).GetMethod("CanShootAtAgent", I, null, new[] { typeof(Agent), typeof(int) }, null)
+                    ?? typeof(RangedSiegeWeapon).GetMethod("CanShootAtAgent", I);
+                if (canAg != null)
+                {
+                    harm.Patch(canAg, prefix: typeof(SubModule).GetMethod(nameof(CanShootAtAgentHavanPrefix), BindingFlags.NonPublic | BindingFlags.Static));
+                    Log("siege mortar: CanShootAtAgent -> ballistic lob (wall clusters allowed)");
+                }
+                else Log("siege mortar: CanShootAtAgent not found");
+            }
+            catch (Exception e) { Log("siege mortar: CanShootAtAgent patch error: " + e.Message); }
+            _mortarAnglePatched = true;
+            Log("siege mortar: GetTargetReleaseAngle -> drag HIGH lob (Havan/Trebuchet only)");
+        }
+
+        // Native ThreatSeeker picks a random/near unit in the formation â€” often a gap. Prefer densest 6 m pocket.
+        private static FieldInfo _fThreatSeekerWeapon;
+        private static void ApplyHavanClusterTargetPatch()
+        {
+            Type seeker = typeof(RangedSiegeWeaponAi).GetNestedType("ThreatSeeker", BindingFlags.Public | BindingFlags.NonPublic);
+            if (seeker == null) { Log("siege mortar: ThreatSeeker type missing"); return; }
+            MethodInfo prep = seeker.GetMethod("PrepareTargetFromTask", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            _fThreatSeekerWeapon = seeker.GetField("Weapon", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (prep == null || _fThreatSeekerWeapon == null) { Log("siege mortar: ThreatSeeker.PrepareTargetFromTask missing"); return; }
+            new HarmonyProxy("DedicatedServer.EOE1700CoopClient.havancluster").Patch(prep,
+                postfix: typeof(SubModule).GetMethod(nameof(HavanClusterTargetPostfix), BindingFlags.NonPublic | BindingFlags.Static));
+            Log("siege mortar: Havan aims densest pocket in defender formation");
+        }
+
+        // Flat ray from muzzle to capsule hits parapet; lob clears the wall â€” use ballistic CanShootAtPoint.
+        private static bool CanShootAtAgentHavanPrefix(RangedSiegeWeapon __instance, Agent agent, ref bool __result)
+        {
+            try
+            {
+                if (!MortarActiveNow() || __instance == null || agent == null) return true;
+                string tn = __instance.GetType().Name ?? "";
+                if (tn.IndexOf("Trebuchet", StringComparison.OrdinalIgnoreCase) < 0) return true;
+                __result = __instance.CanShootAtPoint(agent.CollisionCapsuleCenter);
+                return false;
+            }
+            catch { return true; }
+        }
+
+        private static void HavanClusterTargetPostfix(object __instance, Threat __result)
+        {
+            try
+            {
+                if (!MortarActiveNow() || __result == null || __result.Formation == null) return;
+                var w = _fThreatSeekerWeapon?.GetValue(__instance) as RangedSiegeWeapon;
+                if (w == null || !HavanAuthorityHere(w)) return; // Co-op: only the simulating client mutates AI target
+                string tn = w.GetType().Name ?? "";
+                if (tn.IndexOf("Trebuchet", StringComparison.OrdinalIgnoreCase) < 0) return;
+                Formation f = __result.Formation;
+                var bag = new List<Agent>(64);
+                var detached = new List<Agent>(32);
+                f.ApplyActionOnEachUnit(a =>
+                {
+                    if (a == null || !a.IsActive() || !a.IsHuman) return;
+                    bag.Add(a);
+                    if (a.Detachment != null) detached.Add(a);
+                });
+                // Prefer wall/detached pocket when present (native often sticks to open-line nearest man).
+                var pool = detached.Count >= 3 ? detached : bag;
+                if (pool.Count == 0) return;
+                Agent best = null; float bestDens = -1f;
+                int step = Math.Max(1, pool.Count / 80);
+                for (int i = 0; i < pool.Count; i += step)
+                {
+                    Vec2 p = pool[i].Position.AsVec2; float dens = 0f;
+                    for (int j = 0; j < pool.Count; j++)
+                        if (pool[j].Position.AsVec2.DistanceSquared(p) < 36f) dens += 1f;
+                    if (dens <= bestDens) continue;
+                    if (!w.CanShootAtPoint(pool[i].CollisionCapsuleCenter)) continue;
+                    bestDens = dens; best = pool[i];
+                }
+                if (best == null) return;
+                __result.Agent = best;
+                if (_mortarLogs < 20)
+                    Log("havan cluster: formation " + f.FormationIndex + " densest=" + bestDens.ToString("F0") + " men/6m"
+                        + (detached.Count >= 3 ? " (wall/detached)" : ""));
+            }
+            catch { }
+        }
+
+        // Siege Havan only: drag HIGH lob in mortar elev window. Ballista69/Mangonel/field unchanged.
+        private static bool GetTargetReleaseAngleMortarPrefix(RangedSiegeWeapon __instance, Vec3 target, ref float __result)
+        {
+            try
+            {
+                if (!MortarActiveNow() || __instance == null) return true;
+                string tn = __instance.GetType().Name ?? "";
+                if (tn.IndexOf("Trebuchet", StringComparison.OrdinalIgnoreCase) < 0) return true;
+                Vec3 start = _pStart != null ? (Vec3)_pStart.GetValue(__instance, null) : __instance.ProjectileEntityCurrentGlobalPosition;
+                float ra = MortarReleaseAngle(start, target, __instance);
+                if (float.IsNaN(ra)) return true;
+                if (ra > __instance.TopReleaseAngleRestriction || ra < __instance.BottomReleaseAngleRestriction) return true;
+                _havanPendingAim = target;
+                _havanPendingAimSet = true;
+                __result = ra;
+                return false;
+            }
+            catch { return true; }
+        }
+
+        // Siege only: keep pot at leaving/muzzle instead of invisible sling bone.
+        private static bool TrebuchetUpdateProjectileMortarPrefix(object __instance)
+        {
+            try
+            {
+                if (!MortarActiveNow() || __instance == null) return true;
+                if (!TrySnapProjectileToLeaving(__instance)) return true;
+                return false;
+            }
+            catch { return true; }
+        }
+
+        // v1.13.49: last chance â€” ShootProjectile reads ProjectileEntityCurrentGlobalPosition for AddCustomMissile.
+        // v1.13.52: mark shot for impact telemetry (rgl_20624 had zero havan hit/short lines).
+        // v1.13.53: Co-op â€” only authority client marks fire (no double telemetry / FX on replica).
+        private static void ShootProjectileMortarMuzzlePrefix(RangedSiegeWeapon __instance)
+        {
+            try
+            {
+                if (!MortarActiveNow() || __instance == null) return;
+                string tn = __instance.GetType().Name ?? "";
+                if (tn.IndexOf("Trebuchet", StringComparison.OrdinalIgnoreCase) < 0) return;
+                TrySnapProjectileToLeaving(__instance);
+                HavanPrepareStart(__instance);   // v1.13.60: real start fix (AddCustomMissile prefix), every PC
+                if (HavanAuthorityHere(__instance)) { _pendingHavanFire = true; _havanFiringWeapon = __instance; }
+            }
+            catch { }
+        }
+
+        private static bool TrySnapProjectileToLeaving(object weapon)
+        {
+            if (_fMissileStartEnt == null || _pProjectileObj == null || weapon == null) return false;
+            object leave = _fMissileStartEnt.GetValue(weapon);
+            object projObj = _pProjectileObj.GetValue(weapon, null);
+            if (leave == null || projObj == null) return false;
+            PropertyInfo pGe = projObj.GetType().GetProperty("GameEntity", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            object pe = pGe?.GetValue(projObj, null);
+            if (pe == null) return false;
+            MethodInfo getGf = leave.GetType().GetMethod("GetGlobalFrame", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
+            if (getGf == null) return false;
+            MatrixFrame gf = (MatrixFrame)getGf.Invoke(leave, null);
+            MethodInfo setGf = pe.GetType().GetMethod("SetGlobalFrame", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(MatrixFrame).MakeByRefType() }, null)
+                ?? pe.GetType().GetMethod("SetGlobalFrame", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(MatrixFrame) }, null);
+            if (setGf == null) return false;
+            object[] args = { gf };
+            setGf.Invoke(pe, args);
+            return true;
+        }
+
         // v1.13.30: 07.12 03:39 log: 6 balls hit OUR OWN men 2-6 m in front of the gun (the ball stops there, a wasted shot).
         // The mod fires as soon as the barrel is on target (FieldBallista3AI: AimAtThreat true -> Shoot). While one of our
         // men stands in the first 20 m of the shot line (within 1.2 m of it), AimAtThreat now answers "not yet".
@@ -1421,6 +1839,23 @@ namespace DedicatedServer.EOE1700CoopClient
                 Agent pl = (__instance as UsableMachine)?.PilotAgent;
                 float need = _minShotInterval / (IsOttomanGunner(pl) ? Math.Max(0.2f, _ottoReload) : 1f);
                 if (Mission.Current.CurrentTime - lastShot < need) { __result = false; return; }
+            }
+            if (_arcCheck && __instance is RangedSiegeWeapon rwm && Mission.Current != null && _lastAim.TryGetValue(rwm, out Vec3 aimM) && !MortarActiveNow())
+            {
+                float nowM = Mission.Current.CurrentTime;
+                if (MuzzleBlocked(rwm, aimM, out float blockAt))
+                {
+                    // At most 10 s in a row, like the own-men hold, so a gun never stays silent for good; the AI re-picks meanwhile.
+                    if (!_muzzleHoldSince.TryGetValue(rwm, out float since) || nowM - since > 25f) { _muzzleHoldSince[rwm] = nowM; since = nowM; }
+                    if (nowM - since <= 10f)
+                    {
+                        __result = false;
+                        if (_muzzleLogs++ < 20) Log("cannon holds fire: ground/obstacle " + blockAt.ToString("F1") + " m in front of the muzzle on the aimed arc (the ball would hit it)");
+                        return;
+                    }
+                    if (_muzzleLogs++ < 20) Log("cannon muzzle hold expired after 10 s, firing anyway (obstacle " + blockAt.ToString("F1") + " m)");
+                }
+                else _muzzleHoldSince.Remove(rwm);
             }
             if (!_holdForFriends) return;
             try
@@ -1479,7 +1914,7 @@ namespace DedicatedServer.EOE1700CoopClient
         private static float _ballDrag = 0.001f;
         [ThreadStatic] private static bool _lowDragShot;
         public static void BeginCannonSpawn() { _lowDragShot = true; }
-        public static void EndCannonSpawn() { _lowDragShot = false; }
+        public static void EndCannonSpawn() { _lowDragShot = false; _spawnDrag = 0f; }
         private static bool _dragHooked; private static int _dragLogs;
         private static void HookBallDrag()
         {
@@ -1493,7 +1928,7 @@ namespace DedicatedServer.EOE1700CoopClient
         {
             if (!_lowDragShot && _pendingShot == null) return;
             if (weapon.Item == null || !IsCannonAmmo(weapon.Item.StringId)) return;
-            weaponData.AirFrictionConstant = _ballDrag;
+            weaponData.AirFrictionConstant = (_lowDragShot && _spawnDrag > 0f) ? _spawnDrag : _ballDrag;   // v1.13.58: mirror uses the owner's drag
             if (_dragLogs++ < 3) Log("cannon ball drag set to " + _ballDrag.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + " for " + weapon.Item.StringId);
         }
         private static readonly Dictionary<long, float> _dragCache = new Dictionary<long, float>();
@@ -1535,40 +1970,65 @@ namespace DedicatedServer.EOE1700CoopClient
         }
 
         // tan of the LOW launch angle that reaches target from start with air drag (NaN if out of reach)
-        internal static float DragTan(Vec3 start, Vec3 target, float v)
+        internal static float DragTan(Vec3 start, Vec3 target, float v) => DragTanSolve(start, target, v, high: false);
+        // v1.13.43: HIGH (lob / mortar) solution â€” second root; preferred in siege mortar mode.
+        internal static float DragTanHigh(Vec3 start, Vec3 target, float v) => DragTanSolve(start, target, v, high: true);
+        private static float DragTanSolve(Vec3 start, Vec3 target, float v, bool high)
         {
-            if (_airK <= 0f) return VacuumTan(start, target, v);
+            if (_airK <= 0f) return VacuumTan(start, target, v, high);
             v *= _aimSpeedMul;
             float dx = (target.AsVec2 - start.AsVec2).Length, dy = target.z - start.z;
             if (dx < 1f || v <= 1f) return float.NaN;
-            long key = ((long)(int)(v * 2f) << 40) ^ ((long)(int)(dx * 2f) << 16) ^ (long)(uint)(int)((dy + 500f) * 4f);
+            long key = ((long)(high ? 1 : 0) << 62) ^ ((long)(int)(v * 2f) << 40) ^ ((long)(int)(dx * 2f) << 16) ^ (long)(uint)(int)((dy + 500f) * 4f);
             if (_dragCache.TryGetValue(key, out float c)) return c;
             if (_dragCache.Count > 20000) _dragCache.Clear();
             float res = float.NaN;
-            float prevTh = -0.6f, prevH = SimHeightAt(prevTh, v, _airK, dx);
-            for (float th = -0.58f; th <= 0.8f; th += 0.02f)
+            float thMax = high ? 1.15f : 0.8f;
+            float prevTh = high ? 1.15f : -0.6f, prevH = SimHeightAt(prevTh, v, _airK, dx);
+            float step = high ? -0.02f : 0.02f;
+            for (float th = prevTh + step; high ? th >= 0.05f : th <= thMax; th += step)
             {
                 float h = SimHeightAt(th, v, _airK, dx);
-                if (!float.IsNaN(prevH) && !float.IsNaN(h) && prevH < dy && h >= dy)
+                if (!float.IsNaN(prevH) && !float.IsNaN(h))
                 {
-                    float lo = prevTh, hi = th;
-                    for (int it = 0; it < 14; it++) { float mid = (lo + hi) * 0.5f; float hm = SimHeightAt(mid, v, _airK, dx); if (!float.IsNaN(hm) && hm >= dy) hi = mid; else lo = mid; }
-                    res = (float)Math.Tan(hi);
-                    break;
+                    bool cross = high
+                        ? (prevH >= dy && h < dy)          // descending through target height
+                        : (prevH < dy && h >= dy);         // rising through target height
+                    if (cross)
+                    {
+                        float lo = high ? th : prevTh, hi = high ? prevTh : th;
+                        for (int it = 0; it < 14; it++)
+                        {
+                            float mid = (lo + hi) * 0.5f;
+                            float hm = SimHeightAt(mid, v, _airK, dx);
+                            if (high)
+                            {
+                                if (!float.IsNaN(hm) && hm >= dy) hi = mid; else lo = mid;
+                            }
+                            else
+                            {
+                                if (!float.IsNaN(hm) && hm >= dy) hi = mid; else lo = mid;
+                            }
+                        }
+                        res = (float)Math.Tan(hi);
+                        break;
+                    }
                 }
                 prevTh = th; prevH = h;
             }
             _dragCache[key] = res;
             return res;
         }
-        internal static float VacuumTan(Vec3 start, Vec3 target, float v)
+        internal static float VacuumTan(Vec3 start, Vec3 target, float v) => VacuumTan(start, target, v, high: false);
+        internal static float VacuumTan(Vec3 start, Vec3 target, float v, bool high)
         {
             const float g = 9.806f;
             float dx = (target.AsVec2 - start.AsVec2).Length, dy = target.z - start.z;
             if (dx < 1f || v <= 1f) return float.NaN;
             float v2 = v * v, disc = v2 * v2 - g * (g * dx * dx + 2f * dy * v2);
             if (disc < 0f) return float.NaN;
-            return (v2 - (float)Math.Sqrt(disc)) / (g * dx);
+            float root = (float)Math.Sqrt(disc);
+            return high ? (v2 + root) / (g * dx) : (v2 - root) / (g * dx);
         }
 
         // v1.13.27: 07.12 02:57 log: about 1 ball in 4 hit something 50-130 m in front of the gun at 2-18 m height (trees),
@@ -1577,6 +2037,68 @@ namespace DedicatedServer.EOE1700CoopClient
         private static readonly Dictionary<long, KeyValuePair<float, bool>> _arcCache = new Dictionary<long, KeyValuePair<float, bool>>();
         private static Mission _arcMission;
         private static int _arcBlockedLogs;
+        // v1.13.55: is the aimed arc blocked within the first 25 m (at most 30 % of the distance) in front of the muzzle?
+        // Same flight model as AimPrefix/ArcBlocked; the gun's own entity is ignored. Cached 1 s per gun.
+        private static int _muzzleLogs;
+        private static readonly Dictionary<RangedSiegeWeapon, KeyValuePair<float, float>> _muzzleCache = new Dictionary<RangedSiegeWeapon, KeyValuePair<float, float>>();
+        private static readonly Dictionary<RangedSiegeWeapon, Vec3> _muzzleCacheAim = new Dictionary<RangedSiegeWeapon, Vec3>();
+        private static readonly Dictionary<RangedSiegeWeapon, float> _muzzleHoldSince = new Dictionary<RangedSiegeWeapon, float>();
+        private static Mission _muzzleMission;
+        // Like RangedSiegeWeapon's own check: a hit on a child entity of the gun (barrel, carriage, limber) is not an obstacle.
+        private static bool IsOwnGunPart(RangedSiegeWeapon w, TaleWorlds.Engine.GameEntity hit)
+        {
+            try { return hit != null && w?.GameEntity != null && hit.Root == w.GameEntity.Root; } catch { return false; }
+        }
+
+        private static bool MuzzleBlocked(RangedSiegeWeapon w, Vec3 target, out float blockAt)
+        {
+            blockAt = -1f;
+            try
+            {
+                Mission m = Mission.Current;
+                if (m == null || w == null || _pStart == null || _pShootingSpeed == null) return false;
+                if (!ReferenceEquals(_muzzleMission, m)) { _muzzleMission = m; _muzzleCache.Clear(); _muzzleCacheAim.Clear(); _muzzleHoldSince.Clear(); }
+                float now = m.CurrentTime;
+                if (_muzzleCache.TryGetValue(w, out var c) && now - c.Key < 1f && _muzzleCacheAim.TryGetValue(w, out Vec3 ca) && ca.Distance(target) < 3f)
+                { blockAt = c.Value; return blockAt >= 0f; }
+                Vec3 start = (Vec3)_pStart.GetValue(w, null);
+                float speed = (float)_pShootingSpeed.GetValue(w, null);
+                Vec2 d = target.AsVec2 - start.AsVec2; float dx = d.Normalize();
+                float res = -1f;
+                if (dx > 8f)
+                {
+                    float tanA = DragTan(start, target, speed);
+                    if (!float.IsNaN(tanA))
+                    {
+                        float theta = (float)Math.Atan(tanA);
+                        float span = Math.Min(25f, dx * 0.3f);
+                        const int N = 5;
+                        float x0 = 1.5f;
+                        float h0 = SimHeightAt(theta, speed * _aimSpeedMul, Math.Max(0f, _airK), x0);
+                        if (!float.IsNaN(h0))
+                        {
+                            Vec3 prev = new Vec3(start.AsVec2 + d * x0, start.z + h0, -1f);
+                            for (int i = 1; i <= N; i++)
+                            {
+                                float x = x0 + (span - x0) * i / N;
+                                float hz = SimHeightAt(theta, speed * _aimSpeedMul, Math.Max(0f, _airK), x); if (float.IsNaN(hz)) break;
+                                Vec3 p = new Vec3(start.AsVec2 + d * x, start.z + hz, -1f);
+                                if (m.Scene.RayCastForClosestEntityOrTerrainIgnoreEntity(in prev, in p, w.GameEntity.Root, out float hitDist, out TaleWorlds.Engine.GameEntity hitEnt, 0.15f)
+                                    && !IsOwnGunPart(w, hitEnt))
+                                { res = (prev.AsVec2 - start.AsVec2).Length + hitDist; break; }
+                                prev = p;
+                            }
+                        }
+                    }
+                }
+                _muzzleCache[w] = new KeyValuePair<float, float>(now, res);
+                _muzzleCacheAim[w] = target;
+                blockAt = res;
+                return res >= 0f;
+            }
+            catch (Exception e) { if (_muzzleLogs++ < 20) Log("muzzle check error: " + e.Message); return false; }
+        }
+
         private static bool ArcBlocked(RangedSiegeWeapon w, Vec3 start, Vec3 target, int formationKey)
         {
             Mission m = Mission.Current;
@@ -1591,14 +2113,20 @@ namespace DedicatedServer.EOE1700CoopClient
             {
                 Vec2 d = target.AsVec2 - start.AsVec2; float dx = d.Normalize();
                 float theta = (float)Math.Atan(tanA);
-                Vec3 prev = start;
+                // v1.13.55: the first segment (up to dx/10, 13-29 m for 130-290 m shots) used to be skipped. 11.12 20:24-22:39
+                // log (rgl_log_12928): about 22 of 38 field balls hit the ground 3-10 m in front of the muzzle 0.1 s after the
+                // shot (sideways exactly 0) - guns behind a crest fired into it. Now checked from 1.5 m in front of the muzzle.
+                float x0 = Math.Min(1.5f, dx * 0.05f);
+                float hz0 = SimHeightAt(theta, speed * _aimSpeedMul, Math.Max(0f, _airK), x0);
+                Vec3 prev = float.IsNaN(hz0) ? start : new Vec3(start.AsVec2 + d * x0, start.z + hz0, -1f);
                 const int N = 10;
                 for (int i = 1; i <= N && !blocked; i++)
                 {
                     float x = dx * i / N; if (i == N) break;                       // last segment ends in the target area
                     float hz = SimHeightAt(theta, speed * _aimSpeedMul, Math.Max(0f, _airK), x); if (float.IsNaN(hz)) break;
                     Vec3 p = new Vec3(start.AsVec2 + d * x, start.z + hz, -1f);
-                    if (i > 1 && m.Scene.RayCastForClosestEntityOrTerrainIgnoreEntity(in prev, in p, w.GameEntity.Root, out float hitDist, out TaleWorlds.Engine.GameEntity _, 0.15f))
+                    if (m.Scene.RayCastForClosestEntityOrTerrainIgnoreEntity(in prev, in p, w.GameEntity.Root, out float hitDist, out TaleWorlds.Engine.GameEntity arcHit, 0.15f)
+                        && !IsOwnGunPart(w, arcHit))
                     {
                         float along = (prev.AsVec2 - start.AsVec2).Length + hitDist;
                         if (along < dx * 0.85f) blocked = true;
@@ -1621,14 +2149,11 @@ namespace DedicatedServer.EOE1700CoopClient
                 Vec3 start = (Vec3)_pStart.GetValue(__instance, null);
                 float ground = m.Scene.GetGroundHeightAtPosition(est + new Vec3(0f, 0f, 0.5f, -1f));
                 Vec3 aim = est;
+                // Field + siege Ballista69: low skim (v1.13.48 â€” steep HIGH lob is Trebuchet/Havan only).
                 if (ground <= est.z + 0.5f && ground >= est.z - 3f) aim.z = ground + _aimHeight;
                 Vec2 back = start.AsVec2 - est.AsVec2;
                 float d = back.Normalize();
                 if (d > _aimShort * 4f) aim += new Vec3(back * _aimShort, 0f, -1f);
-                // v1.13.27: 07.12 02:56 log (aim vs landing measured on 30 shots): every ball that reached the ground landed
-                // 5-30 m LONG, sideways error under 2 m. The game's aim correction (Mission.GetMissileVerticalAimCorrection)
-                // assumes air friction, but this ammo flies as a physics missile (MissileWithPhysics), i.e. without it, so the
-                // ball always goes too far. The angle is now the plain ballistic (no friction) low solution.
                 float speed = (float)_pShootingSpeed.GetValue(__instance, null);
                 float tanA = DragTan(start, aim, speed);
                 bool vac = !float.IsNaN(tanA) && _vacuumAim;
@@ -1904,6 +2429,7 @@ namespace DedicatedServer.EOE1700CoopClient
                 string dir = System.IO.Path.GetDirectoryName(typeof(SubModule).Assembly.Location);   // .../bin/Win64_Shipping_Client
                 string file = System.IO.Path.GetFullPath(System.IO.Path.Combine(dir, "..", "..", "ModuleData", "ayarlar.txt"));
                 if (!System.IO.File.Exists(file)) { Log("settings file not found, using default: " + file); return; }
+                try { SettingsHash = ComputeSettingsHash(System.IO.File.ReadAllLines(file)); Log("settings hash " + SettingsHash); } catch (Exception he) { Log("settings hash error: " + he.Message); }
                 foreach (string line in System.IO.File.ReadAllLines(file))
                 {
                     string l = line.Trim();
@@ -1941,6 +2467,18 @@ namespace DedicatedServer.EOE1700CoopClient
                             case "top_atis_arasi": if (okf) _minShotInterval = Math.Min(fv, 120f); break;
                             case "top_atis_hatti_kontrol": _arcCheck = val != "0"; break;
                             case "top_asagi_aci": if (okf) _depressionDeg = Math.Min(fv, 45f); break;
+                            case "top_havan_kusatma": _mortarSiege = val != "0"; break;
+                            case "top_havan_hiz": if (okf) _mortarSpeed = Math.Max(30f, Math.Min(fv, 120f)); break;
+                            case "top_havan_yukari_aci": if (okf) _mortarTopDeg = Math.Max(50f, Math.Min(fv, 85f)); break;
+                            case "top_havan_asagi_aci": if (okf) _mortarBottomDeg = Math.Max(25f, Math.Min(fv, 70f)); break;
+                            case "havan_atis_kontrol": _havanFC = val != "0"; break;
+                            case "havan_hedef": if (okf) _havanMode = (int)Math.Min(fv, 2f); break;
+                            case "havan_patlama_yaricap": if (okf) _havanBlastR = Math.Min(fv, 15f); break;
+                            case "havan_patlama_hasar": if (okf) _havanBlastDmg = Math.Min(fv, 1000f); break;
+                            case "havan_patlama_max": if (okf) _havanBlastMax = (int)Math.Min(fv, 30f); break;
+                            case "havan_duzeltme": _havanAdjust = val != "0"; break;
+                            case "havan_dost_mesafe": if (okf) _havanFriendR = Math.Min(fv, 60f); break;
+                            case "havan_min_menzil": if (okf) _havanMinRange = Math.Min(fv, 150f); break;
                             case "top_kartec_menzil": if (okf) _canRange = Math.Min(fv, 200f); break;
                             case "top_kartec_aci": if (okf) _canAngleDeg = Math.Min(fv, 30f); break;
                             case "top_kartec_hasar": if (okf) _canDmg = Math.Min(fv, 1000f); break;
