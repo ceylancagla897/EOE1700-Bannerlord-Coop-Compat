@@ -18,7 +18,7 @@ Step-by-step guide with all requirements, in Turkish and English: **[docs/KURULU
 
 New in client v1.13.60: mortar (havan) shells leave from the barrel (no more blow-ups on sloped castle maps), own mortar fire control with adjust-fire, RTS Camera (F10, Co-op-unsafe parts disabled), and an in-battle mod version / settings check.
 
-The installer contains modified EoE files, so it is shared privately until the EoE team gives permission. The manual steps below need no EoE files from this repo.
+**Download:** [EOE1700_Coop_Kurulum.exe (1.3.8)](https://github.com/ceylancagla897/EOE1700-Bannerlord-Coop-Compat/releases/tag/v1.13.60) — release v1.13.60, under *Assets*.
 
 ## Two ways to play
 

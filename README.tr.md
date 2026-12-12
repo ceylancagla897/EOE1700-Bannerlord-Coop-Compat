@@ -18,7 +18,7 @@ Tüm gereklilikleri ve adımları tek tek anlatan rehber (Türkçe + İngilizce)
 
 İstemci v1.13.60 ile gelenler: havan mermisi artık namludan çıkıyor (eğimli kale haritalarında namluda patlama bitti), havanların kendi atış kontrolü ve isabet düzeltmesi, RTS kamera (F10, Co-op’u bozan kısımları kapalı), savaşta mod sürümü / ayar kontrolü.
 
-Kurulum programı değiştirilmiş EoE dosyaları içerdiği için EoE ekibinden izin gelene kadar sadece özel olarak paylaşılır. Aşağıdaki elle kurulum adımları bu depodan EoE dosyası gerektirmez.
+**İndir:** [EOE1700_Coop_Kurulum.exe (1.3.8)](https://github.com/ceylancagla897/EOE1700-Bannerlord-Coop-Compat/releases/tag/v1.13.60) — v1.13.60 sürüm sayfası, *Assets* bölümü.
 
 ## İki oynama yolu
 
